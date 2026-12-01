@@ -53,8 +53,9 @@ webpush.setVapidDetails('mailto:sportcast-alerts@users.noreply.github.com', pub,
 let sent = 0;
 for (const a of alerts) {
   try {
-    await webpush.sendNotification(conf.sub, JSON.stringify({ title: a.title, body: a.body, tag: 'coach-' + a.key }), { TTL: 4 * 3600, urgency: 'normal' });
-    state.sent[a.key] = Date.now(); sent++;
+    const r = await webpush.sendNotification(conf.sub, JSON.stringify({ title: a.title, body: a.body, tag: 'coach-' + a.key }), { TTL: 4 * 3600, urgency: 'high' });
+    console.log('Push service answered', r.statusCode, '(201 = accepted for delivery)');
+    if (!TEST) state.sent[a.key] = Date.now(); sent++;
   } catch (e) {
     if (e.statusCode === 404 || e.statusCode === 410) { console.log('Push subscription has expired — set up background alerts again in the app.'); break; }
     console.log('Push failed with status', e.statusCode || e.message);
