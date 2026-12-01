@@ -245,6 +245,24 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .statrow b{display:block;font-size:17px} .statrow span{font-size:12px;color:var(--ink2)}
 .hedit{width:34px;height:34px;padding:0;border-radius:10px;background:rgba(238,59,54,.15);color:var(--red);font-size:16px;flex-shrink:0}
 #fs button{font-size:13.5px;padding:10px 2px 12px}
+/* in-progress workout: swipeable exercise pages */
+.extabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:6px 16px 10px;position:sticky;top:0;z-index:5;background:var(--bg)}
+.extabs::-webkit-scrollbar{display:none}
+.extab{flex-shrink:0;display:flex;align-items:center;gap:7px;padding:8px 12px;font-size:13.5px;background:var(--card2);white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.extab span{width:21px;height:21px;border-radius:7px;background:var(--card3);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.extab small{color:var(--ink2);font-weight:600}
+.extab.done span{background:var(--green);color:var(--green-ink)}
+.extab.on{background:var(--green);color:var(--green-ink);font-weight:650} .extab.on span{background:rgba(0,0,0,.18);color:var(--green-ink)} .extab.on small{color:var(--green-ink)}
+.pager{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;margin:0 -16px;scrollbar-width:none;align-items:flex-start;overscroll-behavior-x:contain;transition:height .2s}
+.pager::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;padding:2px 16px 0;min-width:0}
+.pagenav{display:flex;gap:10px;margin:4px 0 12px}
+.pagenav button{flex:1;padding:13px}
+.tipsec{padding:8px 0;border-top:1px solid var(--line)} .tipsec:first-of-type{border-top:0}
+.tipsec b{font-size:14px} .tipsec div{font-size:14.5px;color:var(--ink2);padding:3px 0 0 14px;position:relative}
+.tipsec div::before{content:"•";position:absolute;left:2px;color:var(--green)}
+#restbar .idle-only{display:none} #restbar.idle .idle-only{display:inline-block} #restbar.idle .run-only{display:none}
+#restbar.idle .prog{visibility:hidden}
 </style>
 </head>
 <body>
@@ -253,7 +271,8 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 <div id="restbar">
   <div><div class="small muted" id="restlabel">Rest</div><div class="t" id="resttime">2:00</div></div>
   <div class="prog"><i id="restprog"></i></div>
-  <button data-rest="-15">−15</button><button data-rest="15">+15</button><button data-rest="skip">Skip</button>
+  <button data-rest="-15" class="run-only">−15</button><button data-rest="15" class="run-only">+15</button><button data-rest="skip" class="run-only">Skip</button>
+  <button id="restchg" class="idle-only">Change</button><button id="reststart" class="idle-only btn-green" style="background:var(--green);color:var(--green-ink);font-weight:700">Start</button>
 </div>
 
 <nav id="nav">
@@ -963,6 +982,7 @@ function render(){
   else if(tab==='habits') renderHabits(v);
   else if(tab==='stats') renderStats(v);
   else if(tab==='settings') renderSettings(v);
+  syncRestBar();
 }
 function clearFloating(){ $$('.fab,.pill-ch').forEach(e=>e.remove()); }
 function floating(html){ const d=document.createElement('div'); d.innerHTML=html; const el=d.firstElementChild; document.body.appendChild(el); return el; }
@@ -1268,7 +1288,7 @@ function startWorkout(rid){
   const r=S.routines.find(x=>x.id===rid);
   S.active={ id:uid(), name:r?r.name:'Workout', routine:r?r.id:null, start:Date.now(),
     exercises:r?r.exercises.map(t=>newExercise(t.name,t)):[] };
-  selDay=dkey(); save(); go('workout');
+  selDay=dkey(); logIdx=0; save(); go('workout');
 }
 function newExercise(name,tmpl){
   const p=plan(name,tmpl), uni=exInfo(name).uni;
@@ -1335,17 +1355,51 @@ function pickExercise(cb){
    LIVE LOGGER
    ===================================================================== */
 let tickIv=null;
+let logIdx=0;
+function exercisePanel(e,ei){
+  const i=exInfo(e.name), t=tipsFor(e.name), n=S.active.exercises.length;
+  const sec=(title,list)=>`<div class="tipsec"><b>${title}</b>${list.map(x=>`<div>${esc(x)}</div>`).join('')}</div>`;
+  const allDone=e.sets.length&&e.sets.every(x=>x.done);
+  return `<div class="pagenav">${ei>0?`<button data-pg="${ei-1}">‹ ${esc(S.active.exercises[ei-1].name.length>16?'Previous':S.active.exercises[ei-1].name)}</button>`:''}
+      <button data-pg="${ei+1}" class="${allDone?'btn-green':''}">${ei<n-1?`Next: ${esc(S.active.exercises[ei+1].name.length>18?'next exercise':S.active.exercises[ei+1].name)} ›`:'Wrap up ›'}</button></div>
+    <div class="card"><div class="row between"><h2>Muscles worked</h2><span class="sub small">tap a muscle</span></div>
+      <div class="bodywrap" style="margin:8px 0 6px">${bodySVG(m=>i.p.includes(m)?'var(--green)':i.s.includes(m)?'var(--green-soft)':BASE)}</div>
+      <div class="chips" style="flex-wrap:wrap">${i.p.map(k=>`<span class="chip on">${MUSCLES[k]}</span>`).join('')}${i.s.map(k=>`<span class="chip" style="box-shadow:inset 0 0 0 1.5px var(--green-soft)">${MUSCLES[k]} · assists</span>`).join('')}${!i.p.length?'<span class="sub small">Custom exercise — set its muscles when you create it.</span>':''}</div></div>
+    <div class="card"><div class="row between" style="margin-bottom:4px"><h2>Notes & form</h2><button data-tips="${esc(e.name)}" class="chip">Full tips</button></div>
+      ${sec('Setup',t.s)}${sec('How to do it',t.h)}${sec('Avoid injury',t.x)}${sec('Make it count',t.e)}
+      <label class="f" style="margin:10px 0 0"><span>My notes for ${esc(e.name)}</span><textarea rows="2" data-exnote="${esc(e.name)}" placeholder="Seat 4, cable notch 12, felt left shoulder…">${esc(S.exNotes[e.name]||'')}</textarea></label></div>`;
+}
 function renderLogger(v){
   const A=S.active;
+  logIdx=Math.min(Math.max(0,logIdx),A.exercises.length);
+  const wy=window.scrollY;
   const done=A.exercises.reduce((n,e)=>n+e.sets.filter(s=>s.done).length,0), total=A.exercises.reduce((n,e)=>n+e.sets.length,0);
   v.innerHTML=`<div class="top"><div><div class="eyebrow">${A.editing?'Editing':'In progress'} · <span id="elapsed">${mmss((Date.now()-A.start)/1000)}</span></div>
       <h1 contenteditable="true" id="aname" style="outline:none">${esc(A.name).split("/").join("/<wbr>")}</h1><div class="sub">${done}/${total} sets · ${big(A.exercises.reduce((a,e)=>a+exVol({...e,sets:e.sets.filter(s=>s.done)}),0))} lbs</div></div>
       <button class="btn-green" id="finish" style="padding:13px 22px;font-size:17px">${A.editing?'Save':'Finish'}</button></div>
-    ${A.exercises.map((e,ei)=>loggerCard(e,ei)).join('')}
-    <button class="block" id="addEx" style="margin-bottom:10px">+ Add exercise</button>
-    <div class="row"><button class="grow btn-ghost" id="restT">⏱ Rest timer (${mmss(S.settings.rest)})</button><button class="grow btn-ghost" id="timerB">Interval timer</button></div>
-    <div class="row"><button class="grow btn-ghost red" id="discard">${A.editing?'Cancel edit':'Discard'}</button></div>
-    <div style="height:70px"></div>`;
+    <div class="extabs" id="extabs">${A.exercises.map((e,i)=>{ const d=e.sets.filter(x=>x.done).length;
+        return `<button class="extab ${i===logIdx?'on':''} ${e.sets.length&&d===e.sets.length?'done':''}" data-pg="${i}"><span>${d===e.sets.length&&d?'✓':i+1}</span>${esc(e.name)} <small>${d}/${e.sets.length}</small></button>`; }).join('')}
+      <button class="extab ${logIdx===A.exercises.length?'on':''}" data-pg="${A.exercises.length}"><span>＋</span>Add / finish</button></div>
+    <div class="pager" id="pager">${A.exercises.map((e,ei)=>`<section class="page">${loggerCard(e,ei)}${exercisePanel(e,ei)}</section>`).join('')}
+      <section class="page"><div class="card"><h2 style="margin-bottom:6px">Add or finish</h2><div class="sub small" style="margin-bottom:14px">${done}/${total} sets logged across ${A.exercises.length} exercises.</div>
+        <button class="block" id="addEx" style="margin-bottom:10px">+ Add exercise</button>
+        <div class="row" style="margin-bottom:10px"><button class="grow" id="restT">⏱ Rest length (${mmss(S.settings.rest)})</button><button class="grow" id="timerB">Interval timer</button></div>
+        <button class="block btn-green" id="finish2" style="margin-bottom:10px">${A.editing?'Save changes':'Finish workout'}</button>
+        <button class="block btn-ghost red" id="discard">${A.editing?'Cancel edit':'Discard workout'}</button></div></section></div>
+    <div style="height:90px"></div>`;
+  // pager: keep the current exercise in view, follow swipes, size to the visible page
+  const pager=$('#pager'), pages=[...pager.children];
+  const fit=()=>{ const pg=pages[logIdx]; if(pg) pager.style.height=pg.scrollHeight+'px'; };
+  const mark=()=>{ $$('#extabs .extab').forEach((b,i)=>b.classList.toggle('on',i===logIdx)); const on=$$('#extabs .extab')[logIdx]; on&&on.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}); };
+  pager.style.scrollBehavior='auto'; pager.scrollLeft=logIdx*pager.clientWidth; pager.style.scrollBehavior='';
+  fit(); window.scrollTo(0,wy);
+  { const tabs=$('#extabs'), on=tabs.children[logIdx]; if(on) tabs.scrollLeft=on.offsetLeft-(tabs.clientWidth-on.offsetWidth)/2; }
+  let st; pager.addEventListener('scroll',()=>{ clearTimeout(st); st=setTimeout(()=>{ const i=Math.round(pager.scrollLeft/pager.clientWidth);
+    if(i!==logIdx){ logIdx=i; mark(); fit(); const top=pager.getBoundingClientRect().top+window.scrollY-60; if(window.scrollY>top) window.scrollTo({top,behavior:'smooth'}); } },90); });
+  $$('[data-pg]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.pg; logIdx=i; mark(); fit(); pager.scrollTo({left:i*pager.clientWidth,behavior:'smooth'});
+    const top=pager.getBoundingClientRect().top+window.scrollY-60; if(window.scrollY>top) window.scrollTo({top,behavior:'smooth'}); });
+  $$('[data-exnote]').forEach(t=>t.oninput=()=>{ const v=t.value.trim(), n=t.dataset.exnote; if(v) S.exNotes[n]=v; else delete S.exNotes[n]; save(); });
+  $('#finish2').onclick=finishWorkout;
   clearInterval(tickIv); tickIv=setInterval(()=>{ const el=$('#elapsed'); if(el && S.active) el.textContent=mmss((Date.now()-S.active.start)/1000); else clearInterval(tickIv); },1000);
   $('#aname').onblur=e=>{ A.name=e.target.textContent.trim()||A.name; save(); };
   const at=s=>s.split('.').map(Number);
@@ -1370,8 +1424,8 @@ function renderLogger(v){
     e.sets.push({w:l.w, r:'', tr:l.tr||'', ...('wl' in l||exInfo(e.name).uni?{wl:l.w,rl:''}:{}), done:false}); save(); render(); });
   $$('[data-rmset]').forEach(b=>b.onclick=()=>{ const e=A.exercises[+b.dataset.rmset]; if(e.sets.length>1){ e.sets.pop(); save(); render(); } });
   $$('[data-rmex]').forEach(b=>b.onclick=()=>{ if(confirm('Remove this exercise from the workout?')){ A.exercises.splice(+b.dataset.rmex,1); save(); render(); } });
-  $$('[data-mvex]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.mvex; if(i){ [A.exercises[i-1],A.exercises[i]]=[A.exercises[i],A.exercises[i-1]]; save(); render(); } });
-  $('#addEx').onclick=()=>pickExercise(n=>{ A.exercises.push(newExercise(n,null)); save(); render(); });
+  $$('[data-mvex]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.mvex; if(i){ [A.exercises[i-1],A.exercises[i]]=[A.exercises[i],A.exercises[i-1]]; logIdx=i-1; save(); render(); } });
+  $('#addEx').onclick=()=>pickExercise(n=>{ A.exercises.push(newExercise(n,null)); logIdx=A.exercises.length-1; save(); render(); });
   $('#timerB').onclick=timerSheet; $('#restT').onclick=restSheet;
   $('#discard').onclick=()=>{ if(confirm(A.editing?'Discard your edits?':'Discard this workout? Nothing will be saved.')){ S.active=null; save(); stopRest(); render(); } };
   $('#finish').onclick=finishWorkout;
@@ -1380,7 +1434,7 @@ function loggerCard(e,ei){
   const uni=exInfo(e.name).uni, prev=sessions(e.name)[0], ps=prev?prev.e.sets.filter(s=>s.done!==false):[];
   const inp=(f,i,val,ph)=>`<input type="number" inputmode="decimal" step="any" data-f="${f}" data-i="${ei}.${i}" value="${val??''}" placeholder="${ph??''}">`;
   return `<div class="excard"><div class="hd"><b>${esc(e.name)}</b><div class="row" style="gap:4px"><button data-tips="${esc(e.name)}" class="chip" style="font-size:12.5px;padding:5px 10px">ⓘ Form</button>
-      <button data-mvex="${ei}" style="padding:5px 9px;background:transparent" class="muted">↑</button><button data-rmex="${ei}" style="padding:5px 9px;background:transparent" class="muted">✕</button></div></div>
+      ${ei?`<button data-mvex="${ei}" title="Move earlier" style="padding:5px 9px;background:transparent" class="muted">‹</button>`:''}<button data-rmex="${ei}" style="padding:5px 9px;background:transparent" class="muted">✕</button></div></div>
     ${e.note?`<div class="coachline"><span class="ic">${ICON.spark.replace('<svg','<svg width="16"')}</span><span>${esc(e.note)}</span></div>`:''}
     <div class="coachline" style="background:var(--card2)"><span class="ic" style="color:var(--ink2)">${S.exNotes[e.name]?'📝':'⚙︎'}</span><span>${esc(S.exNotes[e.name]||tipsFor(e.name).s[0])}</span></div>
     ${e.live?`<div class="coachline live"><span class="ic">⚡</span><span>${esc(e.live)}</span></div>`:''}
@@ -1483,12 +1537,16 @@ function cardioSheet(){
 
 /* ---------- rest timer ---------- */
 let rest={end:0,total:1,iv:null,beeped:false};
-function startRest(sec,label){ clearInterval(rest.iv); rest={end:Date.now()+sec*1000,total:sec,iv:setInterval(tickRest,250),beeped:false};
+function restIdle(){ const b=$('#restbar'); b.classList.add('show','idle'); $('#restlabel').textContent='Rest timer'; $('#resttime').textContent=mmss(S.settings.rest); $('#restprog').style.width='0%'; }
+function syncRestBar(){ if(rest.iv) return; if(tab==='workout'&&S.active&&!sub) restIdle(); else $('#restbar').classList.remove('show','idle'); }
+function startRest(sec,label){ $('#restbar').classList.remove('idle'); clearInterval(rest.iv); rest={end:Date.now()+sec*1000,total:sec,iv:setInterval(tickRest,250),beeped:false};
   $('#restlabel').textContent=label||'Rest'; $('#restbar').classList.add('show'); tickRest(); unlockAudio(); }
 function tickRest(){ const left=(rest.end-Date.now())/1000;
   $('#resttime').textContent=left>=0?mmss(left):'+'+mmss(-left); $('#restprog').style.width=Math.max(0,Math.min(100,(1-left/rest.total)*100))+'%';
   if(left<=0&&!rest.beeped){ rest.beeped=true; alertDone(); $('#restlabel').textContent='Rest over — next set'; } if(left<-90) stopRest(); }
-function stopRest(){ clearInterval(rest.iv); rest.iv=null; $('#restbar').classList.remove('show'); }
+function stopRest(){ clearInterval(rest.iv); rest.iv=null; $('#restbar').classList.remove('show'); syncRestBar(); }
+$('#reststart').onclick=()=>startRest(S.settings.rest,'Rest');
+$('#restchg').onclick=()=>restSheet();
 $$('[data-rest]').forEach(b=>b.onclick=()=>{ const x=b.dataset.rest; if(x==='skip') return stopRest(); rest.end+=+x*1000; rest.total=Math.max(1,rest.total+ +x); if(rest.end>Date.now()) rest.beeped=false; tickRest(); });
 let actx=null;
 function unlockAudio(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){} }
