@@ -2585,7 +2585,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(S.wx
 // opened from an alert → show the weather & Sportcast pop-up
 const openWx=()=>{ if(S.wx){ go('profile'); setTimeout(()=>wxSheet(),50); } };
 if(new URLSearchParams(location.search).get('open')==='weather'){ history.replaceState(null,'',location.pathname); openWx(); }
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); if(e.data&&e.data.version){ const el=$('#swver'); if(el) el.textContent=`Background worker: ${e.data.version}${parseInt(String(e.data.version).replace(/D/g,''))>=23?' · can show background alerts':' · too old for background alerts — close & reopen Coach'}`; } });
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); if(e.data&&e.data.version){ const el=$('#swver'); if(el) el.textContent=`Background worker: ${e.data.version}${parseInt(String(e.data.version).replace(/\D/g,''))>=23?' · can show background alerts':' · too old for background alerts — close & reopen Coach'}`; } });
 if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
