@@ -170,7 +170,9 @@ nav button.on{color:#fff}
 /* sheet */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;animation:fade .15s}
 .sheet{background:#151618;width:100%;max-width:560px;margin:0 auto;max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;padding:10px 18px calc(22px + var(--safe-b))}
-.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--card3);margin:0 auto 12px}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--card3);margin:0 auto}
+.sheet .grabzone{margin:-10px -18px 6px;padding:12px 0 12px;cursor:grab;touch-action:none}
+.sheet{overscroll-behavior:contain;will-change:transform}
 .sheet h2{font-size:22px;margin-bottom:12px}
 @keyframes fade{from{opacity:0}}
 label.f{display:block;margin-bottom:12px}
@@ -1254,9 +1256,25 @@ async function shareWorkout(w){
 
 /* ---------- start / routines sheets ---------- */
 function sheet(html, onMount){
-  const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="sheet"><div class="grab"></div>${html}</div>`;
+  const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="sheet"><div class="grabzone"><div class="grab"></div></div>${html}</div>`;
   m.onclick=e=>{ if(e.target===m||e.target.closest('[data-close]')) m.remove(); };
-  document.body.appendChild(m); onMount&&onMount(m); return m;
+  document.body.appendChild(m); onMount&&onMount(m);
+  // swipe down to dismiss: drag the handle, or pull down anywhere once the sheet is scrolled to the top
+  const sh=m.querySelector('.sheet'), close=()=>m.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  m.querySelector('.grabzone').onclick=close;
+  let y0=null, dy=0, t0=0, dragging=false;
+  sh.addEventListener('touchstart',e=>{ if(e.touches.length!==1||e.target.closest('textarea,select')) return;
+    if(!e.target.closest('.grabzone') && sh.scrollTop>0) return;
+    y0=e.touches[0].clientY; dy=0; t0=Date.now(); dragging=false; },{passive:true});
+  sh.addEventListener('touchmove',e=>{ if(y0==null) return; dy=e.touches[0].clientY-y0;
+    if(!dragging){ if(dy>8 && sh.scrollTop<=0){ dragging=true; sh.style.transition='none'; } else if(dy<-4){ y0=null; return; } else return; }
+    e.preventDefault(); sh.style.transform=`translateY(${Math.max(0,dy)}px)`; m.style.background=`rgba(0,0,0,${(0.65*Math.max(0,1-dy/500)).toFixed(3)})`; },{passive:false});
+  const end=()=>{ if(y0==null) return; y0=null; if(!dragging) return; dragging=false;
+    const v=dy/Math.max(1,Date.now()-t0); sh.style.transition='transform .22s ease';
+    if(dy>110||(v>0.5&&dy>30)){ sh.style.transform='translateY(105%)'; m.style.transition='background .22s'; m.style.background='rgba(0,0,0,0)'; setTimeout(close,210); }
+    else { sh.style.transform=''; m.style.background=''; } };
+  sh.addEventListener('touchend',end); sh.addEventListener('touchcancel',end);
+  return m;
 }
 function startSheet(){
   if(S.active){ go('workout'); return; }
