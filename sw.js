@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever index.html changes.
-const VERSION = 'coach-v21';
+const VERSION = 'coach-v22';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './restaurants.json'];
 
 self.addEventListener('install', e => {
@@ -25,4 +25,14 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );
+});
+
+// Tapping a Sportcast alert opens (or focuses) Coach on the weather pop-up.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL('./?open=weather', self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) { c.postMessage({ open: 'weather' }); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
 });

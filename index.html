@@ -2054,6 +2054,7 @@ function renderSettings(v){
       <div class="row" style="flex-wrap:wrap;gap:12px">${Object.entries(ACCENTS).map(([k,a])=>`<button data-acc="${k}" title="${k}" style="width:42px;height:42px;padding:0;background:${a[0]};box-shadow:${(st.accent||'blue')===k?'0 0 0 3px var(--bg),0 0 0 5px #fff':'none'}"></button>`).join('')}</div>
       <div class="sub small" style="margin:16px 0 8px">Background</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(BGS).map(([k,b])=>`<button data-bg="${k}" class="chip ${(st.bg||'black')===k?'on':''}" style="padding:8px 14px"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b[2]};border:1px solid #555"></span>${b[0]}</button>`).join('')}</div></div>
+    ${alertsCardHTML()}
     <div class="card"><h3 style="margin-bottom:8px">Nutrition search</h3>
       <div class="sub small" style="margin-bottom:10px">The Online food search uses USDA FoodData Central. Without a key it allows a few searches per hour; a free key from api.data.gov/signup allows 1,000/hour.</div>
       <label class="f"><span>API key (optional)</span><input id="fdck" value="${esc(st.fdcKey||'')}" placeholder="DEMO_KEY" autocomplete="off" autocapitalize="off"></label></div>
@@ -2075,6 +2076,7 @@ function renderSettings(v){
   const ht=()=>{ const f=+$('#pft').value||0, i=+$('#pin').value||0; P.heightIn=f||i?f*12+i:null; save(); }; $('#pft').onchange=ht; $('#pin').onchange=ht;
   $('#routB').onclick=routinesSheet;
   $('#fdck').onchange=e=>{ st.fdcKey=e.target.value.trim(); save(); };
+  bindAlertsCard();
   $$('[data-acc]').forEach(b=>b.onclick=()=>{ st.accent=b.dataset.acc; save(); applyTheme(); render(); });
   $$('[data-bg]').forEach(b=>b.onclick=()=>{ st.bg=b.dataset.bg; save(); applyTheme(); render(); });
   $('#exp').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})); a.download=`coach-backup-${dkey()}.json`; a.click(); };
@@ -2315,7 +2317,7 @@ async function loadWx(force, ask){
     S.wx={t:Date.now(), name:L.name, office:L.office, lat:L.lat, lon:L.lon, hourly:per.map(x=>({time:x.startTime,temp:x.temperature,short:x.shortForecast,day:x.isDaytime,
       pop:x.probabilityOfPrecipitation?.value??0, wind:`${x.windDirection||''} ${x.windSpeed||''}`.trim(), rh:x.relativeHumidity?.value??null,
       dew:x.dewpoint?.value!=null?Math.round(x.dewpoint.value*9/5+32):null}))};
-    save(); if(tab==='profile') setTimeout(render,0);
+    save(); if(tab==='profile') setTimeout(render,0); checkAlerts();
   }catch(e){ if(ask) toast(e.code===1?'Location is blocked — allow it in Settings to see weather':e.message==='outside NWS coverage'?'NWS covers the U.S. only':'Couldn\'t load NWS weather'); }
   wxBusy=false;
   const chip=$('#wxChip'); if(chip) chip.innerHTML=wxChipHTML();
@@ -2517,6 +2519,82 @@ function sportcastCard(){
     <div class="sub" style="font-size:11.5px;margin-top:6px">Mini bars = next 12 hours · tap an activity for the hour-by-hour breakdown · NWS ${esc(S.wx.name||'')}</div></div>`;
 }
 
+/* ---------- Sportcast alerts (local notifications; checked whenever Coach refreshes the weather) ---------- */
+const ALERT_DEFAULT={on:false, sports:['Running','Walking / hiking'], best:true, heat:true, storm:true, cold:true, rain:false, minScore:80, quietFrom:21, quietTo:7};
+const alertCfg=()=>({...ALERT_DEFAULT,...(S.alerts||{})});
+const notifySupported=()=>'Notification' in window && 'serviceWorker' in navigator;
+async function notify(title, body, tag){
+  try{ const reg=await navigator.serviceWorker.getRegistration();
+    const opt={body, tag, icon:'icon-192.png', badge:'icon-192.png', data:{open:'weather'}};
+    if(reg&&reg.showNotification) await reg.showNotification(title,opt); else new Notification(title,opt);
+    return true; }catch(e){ return false; }
+}
+function inQuiet(c,d=new Date()){ const h=d.getHours(); return c.quietFrom>c.quietTo ? (h>=c.quietFrom||h<c.quietTo) : (h>=c.quietFrom&&h<c.quietTo); }
+function alertCandidates(){
+  const c=sportcast(); if(!c) return [];
+  const cfg=alertCfg(), today=dkey(), out=[];
+  const idx=c.hrs.map((x,i)=>i).filter(i=>dkey(c.hrs[i].h.time)===today), win=idx.length>=3?idx:c.hrs.map((x,i)=>i).slice(0,12);
+  const when=dkey(c.hrs[win[0]].h.time)===today?'today':'tomorrow';
+  if(cfg.best){
+    const lines=c.sports.filter(s=>cfg.sports.includes(s.sp.k)).map(s=>{
+      let bi=-1,bl=0; for(let i=0;i<win.length;i++){ if(s.scores[win[i]].sc<cfg.minScore) continue; let j=i; while(j+1<win.length&&s.scores[win[j+1]].sc>=cfg.minScore) j++; if(j-i+1>bl){ bl=j-i+1; bi=i; } i=j; }
+      if(bi<0) return null; const a=win[bi], b=win[bi+bl-1], top=Math.max(...win.slice(bi,bi+bl).map(k=>s.scores[k].sc));
+      return `${s.sp.icon} ${s.sp.k.replace(/ \(outdoor\)/,'')}: ${hrTxt(c.hrs[a].h.time)}${b!==a?'–'+hrTxt(c.hrs[b].h.time):''} (${top})`; }).filter(Boolean);
+    if(lines.length) out.push({key:'best', title:`🏅 Sportcast ${when}: good windows`, body:lines.join('\n')});
+  }
+  const hrs=win.map(i=>c.hrs[i]);
+  if(cfg.heat){ const mx=hrs.reduce((a,x)=>x.wb.wbgt>a.wb.wbgt?x:a,hrs[0]); const f=mx.wb.wbgt-c.ps.heat;
+    if(f>=85) out.push({key:'heat', title:`🥵 Heat risk ${when}: WBGT ${Math.round(mx.wb.wbgt)}°`, body:`${wbgtCat(f)[1]} heat stress around ${hrTxt(mx.h.time)}${c.ps.heat?' for you':''}. ${wbgtCat(f)[3]}`}); }
+  if(cfg.storm){ const st=hrs.find(x=>/thunder|t-storm/i.test(x.h.short));
+    if(st) out.push({key:'storm', title:`⚡ Storms possible ${when}`, body:`Thunderstorms in the forecast from about ${hrTxt(st.h.time)}. Plan indoor training — no outdoor activity when you hear thunder.`}); }
+  if(cfg.cold){ const day=hrs.filter(x=>x.h.day); const mn=(day.length?day:hrs).reduce((a,x)=>{ const w=windChill(x.h.temp,windMph(x.h.wind)); return w<a.w?{w,x}:a; },{w:999});
+    if(mn.w<=20+c.ps.cold) out.push({key:'cold', title:`🥶 Cold ${when}: wind chill ${Math.round(mn.w)}°`, body:`Coldest around ${hrTxt(mn.x.h.time)}. Layer up, cover hands and ears, and warm up indoors first.`}); }
+  if(cfg.rain){ const wet=hrs.filter(x=>x.h.pop>=60);
+    if(wet.length) out.push({key:'rain', title:`🌧️ Rain likely ${when}`, body:`${wet[0].h.pop}%+ chance from ${hrTxt(wet[0].h.time)}${wet.length>1?' to '+hrTxt(wet[wet.length-1].h.time):''}. Good day for the gym or treadmill.`}); }
+  return out;
+}
+async function checkAlerts(force=false){
+  const cfg=alertCfg(); if(!cfg.on||!notifySupported()||Notification.permission!=='granted') return 0;
+  if(!force&&inQuiet(cfg)) return 0;
+  const log=S.alertLog=S.alertLog||{}, today=dkey(); let sent=0;
+  for(const a of alertCandidates()){ const k=a.key+':'+today; if(!force&&log[k]) continue;
+    if(await notify(a.title,a.body,'coach-'+a.key)){ log[k]=Date.now(); sent++; } }
+  for(const k of Object.keys(log)) if(Date.now()-log[k]>7*864e5) delete log[k];
+  save(); return sent;
+}
+function alertsCardHTML(){
+  const c=alertCfg(), sup=notifySupported(), perm=sup?Notification.permission:'unsupported';
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const hrsOpt=v=>[...Array(24)].map((_,h)=>`<option value="${h}" ${h===v?'selected':''}>${new Date(2000,0,1,h).toLocaleTimeString([], {hour:'numeric'})}</option>`).join('');
+  return `<div class="card"><div class="row between"><h3>Sportcast alerts</h3>
+      <button class="${c.on&&perm==='granted'?'btn-green':''}" id="alOn" style="padding:8px 14px">${c.on&&perm==='granted'?'On':'Turn on'}</button></div>
+    <div class="sub small" style="margin:6px 0 10px">Coach checks the forecast whenever it refreshes the weather (when you open the app) and sends each alert at most once a day.
+      ${!sup?' <b style="color:var(--yellow)">This browser can\'t show notifications'+(standalone?'.':' — open Coach from your Home Screen icon (iPhone needs iOS 16.4+).')+'</b>':perm==='denied'?' <b style="color:var(--yellow)">Notifications are blocked — allow them for Coach in iPhone Settings → Notifications.</b>':''}</div>
+    <div class="sub small" style="margin-bottom:6px">Activities for "good window" alerts</div>
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${SPORTS.map(s=>`<button class="chip ${c.sports.includes(s.k)?'on':''}" data-als="${esc(s.k)}">${s.icon} ${esc(s.k.replace(/ \(outdoor\)/,''))}</button>`).join('')}</div>
+    <div class="sub small" style="margin-bottom:6px">Alert me about</div>
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${[['best','🏅 Good windows'],['heat','🥵 Heat risk'],['storm','⚡ Storms'],['cold','🥶 Cold'],['rain','🌧️ Rain']].map(([k,l])=>`<button class="chip ${c[k]?'on':''}" data-alt="${k}">${l}</button>`).join('')}</div>
+    <div class="row"><label class="f grow"><span>"Good" means score of at least</span><select id="alMin">${[60,70,80,90].map(v=>`<option ${v===c.minScore?'selected':''}>${v}</option>`).join('')}</select></label></div>
+    <div class="row"><label class="f grow"><span>Quiet from</span><select id="alQf">${hrsOpt(c.quietFrom)}</select></label><label class="f grow"><span>until</span><select id="alQt">${hrsOpt(c.quietTo)}</select></label></div>
+    <button class="block" id="alTest">Send a test alert now</button></div>`;
+}
+function bindAlertsCard(){
+  const set=o=>{ S.alerts={...alertCfg(),...o}; save(); };
+  $('#alOn').onclick=async()=>{ const c=alertCfg();
+    if(c.on&&Notification.permission==='granted'){ set({on:false}); render(); return; }
+    if(!notifySupported()){ alert('Notifications need Coach opened from the Home Screen icon (iPhone iOS 16.4+).'); return; }
+    const p=await Notification.requestPermission(); if(p!=='granted'){ toast('Notifications not allowed'); render(); return; }
+    set({on:true}); render(); toast('Sportcast alerts on'); if(S.wx) checkAlerts(); };
+  $$('[data-als]').forEach(b=>b.onclick=()=>{ const k=b.dataset.als, s=new Set(alertCfg().sports); s.has(k)?s.delete(k):s.add(k); set({sports:[...s]}); b.classList.toggle('on'); });
+  $$('[data-alt]').forEach(b=>b.onclick=()=>{ const k=b.dataset.alt; set({[k]:!alertCfg()[k]}); b.classList.toggle('on'); });
+  $('#alMin').onchange=e=>set({minScore:+e.target.value}); $('#alQf').onchange=e=>set({quietFrom:+e.target.value}); $('#alQt').onchange=e=>set({quietTo:+e.target.value});
+  $('#alTest').onclick=async()=>{
+    if(!notifySupported()||Notification.permission!=='granted'){ toast('Turn alerts on first'); return; }
+    if(!S.wx){ await notify('🏅 Sportcast test','Alerts work! Turn on weather on the Profile tab to get real ones.','coach-test'); return; }
+    const a=alertCandidates(); if(!a.length){ await notify('🏅 Sportcast test','Alerts work — nothing to report for your picks right now.','coach-test'); return; }
+    for(const x of a) await notify(x.title,x.body,'coach-test-'+x.key); };
+}
+
 function runTip(h){
   if(/thunder/i.test(h.short)) return '⚡ Thunderstorms around — move your run inside or wait it out.';
   if(h.temp>=90||(h.dew||0)>=72) return '🥵 Hot and humid — slow your pace, run early or late and bring water.';
@@ -2572,6 +2650,13 @@ if(S.active) tab='workout';
 if(S.track){ tab='workout'; sub={track:true}; }
 applyTheme();
 render();
+// Sportcast alerts: check on launch and whenever Coach comes back to the foreground
+if(S.wx) checkAlerts(); loadWx(false,false);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(S.wx) checkAlerts(); loadWx(false,false); } });
+// opened from an alert → show the weather & Sportcast pop-up
+const openWx=()=>{ if(S.wx){ go('profile'); setTimeout(()=>wxSheet(),50); } };
+if(new URLSearchParams(location.search).get('open')==='weather'){ history.replaceState(null,'',location.pathname); openWx(); }
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); });
 if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
