@@ -979,12 +979,15 @@ function render(){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   const v=$('#view'); clearFloating();
   if(tab==='profile') renderProfile(v);
-  else if(tab==='workout') S.active && !sub ? renderLogger(v) : sub?.detail ? renderDetail(v, sub.detail) : renderWorkout(v);
+  else if(tab==='workout') sub?.track ? renderTracker(v) : S.active && !sub ? renderLogger(v) : sub?.detail ? renderDetail(v, sub.detail) : renderWorkout(v);
   else if(tab==='nutrition') renderNutrition(v);
   else if(tab==='habits') renderHabits(v);
   else if(tab==='stats') renderStats(v);
   else if(tab==='settings') renderSettings(v);
   syncRestBar();
+  if(S.track && !(tab==='workout'&&sub?.track)){ const pl=floating(`<div class="pill-ch" id="trackPill" style="bottom:calc(150px + var(--safe-b))"><span style="font-size:22px">${GPS_TYPES[S.track.type].icon}</span>
+      <div class="grow"><div style="font-weight:700">${S.track.paused?'Paused':'Tracking'} ${S.track.type.toLowerCase()}</div><b class="sub small" style="font-weight:600">${(S.track.dist/MI).toFixed(2)} mi · ${mmss(trackMoving())}</b></div><span class="muted" style="font-size:22px">›</span></div>`);
+    pl.onclick=()=>go('workout',{track:true}); }
 }
 function clearFloating(){ $$('.fab,.pill-ch').forEach(e=>e.remove()); }
 function floating(html){ const d=document.createElement('div'); d.innerHTML=html; const el=d.firstElementChild; document.body.appendChild(el); return el; }
@@ -1048,6 +1051,7 @@ function renderProfile(v){
       <div class="bodywrap">${bodySVG(weekColors())}</div></div>
     <div class="card"><div class="row between" style="margin-bottom:16px"><h2>This week</h2><button class="btn-green" id="startW" style="font-size:15px;padding:8px 14px">Start workout</button></div>
       ${weekStrip(0,{id:'pw'})}</div>
+    ${runsCard()}
     <div class="card"><div class="row between"><h2>Habits</h2><button class="chip" id="openHab" style="font-size:15px;padding:8px 14px">Open</button></div>
       ${(()=>{ const d=habitsDone(dkey()); return `<div class="row" style="gap:16px;margin-top:12px"><div style="position:relative;width:64px;height:64px">${ring(d.total?d.done/d.total:0,64,7)}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700">${d.done}/${d.total}</div></div>
         <div class="grow"><div style="font-weight:600">${d.done===d.total&&d.total?'All habits done today 🎉':`${d.total-d.done} habit${d.total-d.done===1?'':'s'} left today`}</div><div class="sub small">${S.habitDefs.filter(h=>!habitHit(h,dkey())).slice(0,3).map(h=>h.icon+' '+esc(h.name)).join(' · ')}</div></div></div>`; })()}
@@ -1065,6 +1069,8 @@ function renderProfile(v){
   bindWeek('pw', d=>{}, k=>{ selDay=k; go('workout'); });
   $$('#pw [data-wk]').forEach(b=>b.style.visibility='hidden');
   $('#openHab').onclick=()=>go('habits');
+  $('#gpsStart').onclick=()=>S.track?go('workout',{track:true}):gpsTypeSheet();
+  $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
 }
 function setHabit(k,val,d=dkey()){ S.habits[d]={...(S.habits[d]||{}),[k]:val}; save(); }
 
@@ -1168,7 +1174,8 @@ function renderWorkout(v){
         ${w.exercises.map(e=>{ const t=topSet(e); return `<div class="li"><div class="t">${esc(e.name)}</div><div class="s">${e.sets.length} sets · top set ${fw(t.w)} lbs × ${t.r}</div></div>`; }).join('')}</div>`).join('')}`;
   }
   if(cs.length) body+=cs.map(c=>`<div class="card" style="margin-top:14px"><div class="row between"><div><div class="blue small" style="font-weight:600">CARDIO</div><h2>${esc(c.type)}</h2></div>
-     <button class="chip" data-delc="${c.id}">Delete</button></div>
+     <div class="row" style="gap:6px">${c.route?`<button class="chip" data-act="${c.id}">Map & details</button>`:''}<button class="chip" data-delc="${c.id}">Delete</button></div></div>
+     ${c.route&&c.route.length>1?`<div class="tap" data-act="${c.id}" style="margin-top:10px;background:var(--card2);border-radius:12px;padding:6px">${routeSVG(c.route,{h:130,stroke:3})}</div>`:''}
      <div class="tiles three" style="margin-top:12px"><div class="tile"><div class="lbl">Time</div><div class="val">${c.min}m</div></div>
      <div class="tile"><div class="lbl">Distance</div><div class="val">${c.dist?fw(c.dist)+' mi':'—'}</div></div><div class="tile"><div class="lbl">Calories${c.est?' (est.)':''}</div><div class="val">${c.cal||'—'}</div></div></div>${c.hr?`<div class="sub small" style="margin-top:8px">Avg HR ${c.hr} bpm</div>`:''}</div>`).join('');
   const isRest=(S.restDays||[]).includes(selDay);
@@ -1191,6 +1198,7 @@ function renderWorkout(v){
   if($('#restToday')) $('#restToday').onclick=()=>logRest(selDay);
   if($('#undoRest')) $('#undoRest').onclick=()=>{ S.restDays=S.restDays.filter(d=>d!==selDay); save(); render(); };
   $$('[data-open]').forEach(el=>el.onclick=()=>go('workout',{detail:el.dataset.open}));
+  $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
   $$('[data-delc]').forEach(b=>b.onclick=()=>{ if(confirm('Delete this cardio session?')){ S.cardio=S.cardio.filter(c=>c.id!==b.dataset.delc); save(); render(); } });
 }
 
@@ -1263,7 +1271,7 @@ function sheet(html, onMount){
   const sh=m.querySelector('.sheet'), close=()=>m.dispatchEvent(new MouseEvent('click',{bubbles:true}));
   m.querySelector('.grabzone').onclick=close;
   let y0=null, dy=0, t0=0, dragging=false;
-  sh.addEventListener('touchstart',e=>{ if(e.touches.length!==1||e.target.closest('textarea,select')) return;
+  sh.addEventListener('touchstart',e=>{ if(e.touches.length!==1||e.target.closest('textarea,select,.nodrag')) return;
     if(!e.target.closest('.grabzone') && sh.scrollTop>0) return;
     y0=e.touches[0].clientY; dy=0; t0=Date.now(); dragging=false; },{passive:true});
   sh.addEventListener('touchmove',e=>{ if(y0==null) return; dy=e.touches[0].clientY-y0;
@@ -1283,10 +1291,12 @@ function startSheet(){
     ${nr?`<button class="block btn-green" data-r="${nr.id}" style="text-align:left;border-radius:20px;margin-bottom:12px"><div class="small" style="opacity:.75">NEXT IN ROTATION</div><div style="font-size:20px;font-weight:700">${esc(nr.name)}</div><div class="small" style="opacity:.8">${nr.exercises.map(e=>esc(e.name)).join(' · ')}</div></button>`:''}
     ${S.routines.filter(r=>r!==nr).map(r=>`<button class="block" data-r="${r.id}" style="text-align:left;border-radius:18px;margin-bottom:8px;background:var(--card)"><div style="font-weight:600">${esc(r.name)}</div><div class="sub small">${r.exercises.length} exercises</div></button>`).join('')}
     <div class="row" style="margin-top:10px"><button class="grow" data-r="__empty">Empty workout</button><button class="grow btn-blue" id="cardioB">Log cardio</button></div>
+    <button class="block" id="gpsB" style="margin-top:8px">📍 Track a run / walk with GPS</button>
     <div class="row" style="margin-top:6px"><button class="grow btn-ghost" id="restB" style="color:#c4b5fd">😴 Rest day</button><button class="grow btn-ghost" id="timerB">Interval timer</button></div>`, m=>{
     m.querySelector('#restB').onclick=()=>{ m.remove(); logRest(dkey()); };
     $$('.sheet [data-r]').forEach(b=>b.onclick=()=>{ m.remove(); startWorkout(b.dataset.r); });
     m.querySelector('#cardioB').onclick=()=>{ m.remove(); cardioSheet(); };
+    m.querySelector('#gpsB').onclick=()=>{ m.remove(); gpsTypeSheet(); };
     m.querySelector('#timerB').onclick=()=>{ m.remove(); timerSheet(); };
   });
 }
@@ -1527,6 +1537,7 @@ function cardioCalories(type, min, dist, intensity, hr){
 function cardioSheet(){
   const P=S.profile, missing=!(P.age&&P.heightIn&&P.sex);
   sheet(`<h2>Log cardio & activities</h2>
+    <button class="block" id="cgps" style="margin-bottom:12px">📍 Track it live with GPS instead</button>
     <div class="chips" id="ct" style="flex-wrap:wrap;margin-bottom:12px">${Object.keys(MET).map((k,i)=>`<button class="chip ${i?'':'on'}" data-t="${k}">${k}</button>`).join('')}</div>
     <div class="row"><label class="f grow"><span>Minutes</span><input type="number" id="cm" inputmode="numeric" value="30"></label>
     <label class="f grow"><span>Distance (mi)</span><input type="number" id="cd" inputmode="decimal" step="0.01" placeholder="optional"></label></div>
@@ -1546,6 +1557,7 @@ function cardioSheet(){
     m.querySelectorAll('#ci [data-i]').forEach(b=>b.onclick=()=>{ inten=b.dataset.i; m.querySelectorAll('#ci button').forEach(c=>c.classList.toggle('on',c===b)); upd(); });
     ['#cm','#cd','#chr'].forEach(x=>q(x).oninput=upd);
     if(q('#cfix')) q('#cfix').onclick=()=>{ m.remove(); go('settings'); };
+    q('#cgps').onclick=()=>{ m.remove(); gpsTypeSheet(); };
     q('#csave').onclick=()=>{ const min=+q('#cm').value||0; if(!min) return; const own=+q('#cc').value||0;
       S.cardio.push({id:uid(), date:q('#cdt').value||dkey(), type:t, min, dist:+q('#cd').value||null, hr:+q('#chr').value||null, intensity:inten, cal:own||est.cal, est:!own});
       save(); m.remove(); toast(`${t} logged · ${(own||est.cal).toLocaleString()} cal`); render(); };
@@ -2009,12 +2021,175 @@ function applyTheme(){
 }
 
 /* =====================================================================
+   GPS TRACKING — runs, walks, hikes, rides (works while the app is open)
+   ===================================================================== */
+const MI=1609.344, GPS_TYPES={Run:{icon:'🏃',max:8},Walk:{icon:'🚶',max:4},Hike:{icon:'🥾',max:4},Bike:{icon:'🚴',max:22}};
+const TRK={watch:null, wake:null, tick:null, lastSave:0, acc:null, err:null};
+function hav(a,b){ const R=6371000, r=Math.PI/180, dLa=(b[0]-a[0])*r, dLo=(b[1]-a[1])*r;
+  const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+const paceTxt=(sec,mi)=>mi>0.01?mmss(sec/mi):'–:––';
+function trackMoving(T=S.track,now=Date.now()){ return Math.max(0,(now-T.start-T.pausedMs-(T.paused?now-T.pauseAt:0))/1000); }
+function trackCurrentPace(T=S.track){ // sec per mile over the last ~45 s of moving points
+  const p=T.points, n=p.length; if(n<2) return null; const end=p[n-1]; let d=0, i=n-1;
+  while(i>0 && end[2]-p[i-1][2]<=45){ d+=hav(p[i-1],p[i]); i--; }
+  const dt=end[2]-p[i][2]; return d>15&&dt>5 ? dt/(d/MI) : null; }
+function gpsTypeSheet(){
+  sheet(`<h2>Track with GPS</h2><div class="sub small" style="margin-bottom:12px">Keep Coach open while you go — iPhone pauses GPS for web apps when the screen locks or you switch apps. The screen will stay on while tracking.</div>
+    <div class="tiles">${Object.entries(GPS_TYPES).map(([k,v])=>`<button data-gt="${k}" style="border-radius:16px;padding:18px 0;font-size:18px;font-weight:650">${v.icon} ${k}</button>`).join('')}</div>`, m=>{
+    m.querySelectorAll('[data-gt]').forEach(b=>b.onclick=()=>{ m.remove(); startTrack(b.dataset.gt); });
+  });
+}
+function startTrack(type){
+  if(!('geolocation' in navigator)){ alert('This browser has no GPS access.'); return; }
+  if(S.track){ go('workout',{track:true}); return; }
+  S.track={type, start:Date.now(), points:[], dist:0, gain:0, splits:[], paused:false, pausedMs:0, pauseAt:null};
+  save(); attachTrack(); go('workout',{track:true});
+}
+function attachTrack(){
+  if(TRK.watch!=null) return;
+  TRK.err=null;
+  TRK.watch=navigator.geolocation.watchPosition(onTrackPos, e=>{ TRK.err=e.code===1?'denied':'weak';
+      if(e.code===1){ toast('Location is blocked for Coach'); paintTracker(); } },
+    {enableHighAccuracy:true, maximumAge:0, timeout:30000});
+  keepAwake(); clearInterval(TRK.tick); TRK.tick=setInterval(paintTracker,1000);
+}
+function detachTrack(){ if(TRK.watch!=null) navigator.geolocation.clearWatch(TRK.watch); TRK.watch=null; clearInterval(TRK.tick); TRK.tick=null;
+  try{ TRK.wake&&TRK.wake.release(); }catch(e){} TRK.wake=null; }
+async function keepAwake(){ try{ if('wakeLock' in navigator && !TRK.wake && S.track) TRK.wake=await navigator.wakeLock.request('screen'); TRK.wake&&TRK.wake.addEventListener('release',()=>TRK.wake=null); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && S.track){ keepAwake(); attachTrack(); } });
+function onTrackPos(pos){
+  const T=S.track; if(!T) return; const c=pos.coords; TRK.acc=c.accuracy; TRK.err=null;
+  if(T.paused || c.accuracy>40) return;
+  const t=(pos.timestamp-T.start-T.pausedMs)/1000, pt=[+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(t), c.altitude!=null?Math.round(c.altitude*10)/10:null];
+  const last=T.points[T.points.length-1];
+  if(last){ const d=hav(last,pt), dt=pt[2]-last[2]; if(dt<=0) return;
+    if(d/dt>GPS_TYPES[T.type].max) return;           // GPS jump
+    if(d<Math.max(3,c.accuracy*0.3)) return;          // standing-still jitter
+    const before=T.dist; T.dist+=d;
+    if(last[3]!=null&&pt[3]!=null&&pt[3]-last[3]>0.8) T.gain+=pt[3]-last[3];
+    for(let m=Math.floor(before/MI)+1; m<=Math.floor(T.dist/MI); m++){ const prevT=T.splits.reduce((a,b)=>a+b,0);
+      const frac=(m*MI-before)/d; T.splits.push(Math.round(last[2]+frac*dt-prevT)); toast(`Mile ${m} · ${mmss(T.splits[T.splits.length-1])}`); navigator.vibrate&&navigator.vibrate(200); }
+  }
+  T.points.push(pt);
+  if(Date.now()-TRK.lastSave>8000){ TRK.lastSave=Date.now(); save(); }
+  paintTracker();
+}
+function climbFt(pts){ let g=0, base=null; for(const p of pts){ if(p[3]==null) continue; if(base==null||p[3]<base) base=p[3]; else if(p[3]-base>=2){ g+=p[3]-base; base=p[3]; } } return Math.round(g*3.281); }
+function liveCal(T=S.track){ const mi=T.dist/MI, min=trackMoving(T)/60; return min>0.2?cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0).cal:0; }
+function routeSVG(pts,{w=320,h=180,stroke=4,dots=true}={}){
+  if(!pts||pts.length<2) return `<div class="empty" style="padding:30px 0">${pts&&pts.length?'Waiting for movement…':'Waiting for GPS…'}</div>`;
+  const la=pts.map(p=>p[0]), lo=pts.map(p=>p[1]), k=Math.cos(la[0]*Math.PI/180);
+  const x0=Math.min(...lo)*k, x1=Math.max(...lo)*k, y0=Math.min(...la), y1=Math.max(...la), pad=stroke*2+4;
+  const sc=Math.min((w-2*pad)/Math.max(x1-x0,1e-6),(h-2*pad)/Math.max(y1-y0,1e-6));
+  const ox=(w-(x1-x0)*sc)/2, oy=(h-(y1-y0)*sc)/2;
+  const P=p=>[(ox+(p[1]*k-x0)*sc).toFixed(1),(h-oy-(p[0]-y0)*sc).toFixed(1)];
+  const d=pts.map((p,i)=>(i?'L':'M')+P(p).join(',')).join(' '), s=P(pts[0]), e=P(pts[pts.length-1]);
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;display:block"><path d="${d}" fill="none" stroke="var(--green)" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots?`<circle cx="${s[0]}" cy="${s[1]}" r="${stroke+2}" fill="#fff" stroke="var(--green)" stroke-width="2"/><circle cx="${e[0]}" cy="${e[1]}" r="${stroke+2}" fill="var(--red)" stroke="#fff" stroke-width="2"/>`:''}</svg>`;
+}
+function renderTracker(v){
+  const T=S.track; if(!T){ go('workout'); return; }
+  v.innerHTML=`<div class="top"><div><div class="eyebrow">${GPS_TYPES[T.type].icon} GPS ${T.type.toLowerCase()} · started ${new Date(T.start).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</div>
+      <h1 id="tkState">${T.paused?'Paused':'Tracking'}</h1></div><span class="chip" id="tkGps">GPS…</span></div>
+    <div class="card" style="text-align:center;padding:22px 16px"><div class="sub small">Moving time</div><div class="clock" id="tkTime" style="margin:0">0:00</div>
+      <div class="tiles three" style="margin-top:10px"><div class="tile"><div class="lbl">Distance</div><div class="val" id="tkDist">0.00</div><div class="sub small">miles</div></div>
+        <div class="tile"><div class="lbl">Avg pace</div><div class="val" id="tkAvg">–:––</div><div class="sub small">/mi</div></div>
+        <div class="tile"><div class="lbl">Now</div><div class="val" id="tkNow">–:––</div><div class="sub small">/mi</div></div></div>
+      <div class="row between" style="margin-top:12px"><span class="sub small" id="tkCal">0 cal (est.)</span><span class="sub small" id="tkGain"></span></div></div>
+    <div class="card" style="padding:10px"><div id="tkMap"></div></div>
+    <div class="card" id="tkSplitsCard" style="display:none"><h2 style="margin-bottom:6px">Splits</h2><div id="tkSplits"></div></div>
+    <div class="row" style="margin-bottom:10px"><button class="grow block" id="tkPause">${T.paused?'▶ Resume':'⏸ Pause'}</button><button class="grow block btn-green" id="tkFinish">Finish</button></div>
+    <button class="block btn-ghost red" id="tkDiscard">Discard</button>
+    <div class="sub small" style="text-align:center;margin-top:8px">Keep Coach open on screen — locking the phone pauses GPS for web apps.</div>
+    <div style="height:30px"></div>`;
+  $('#tkPause').onclick=()=>{ if(T.paused){ T.pausedMs+=Date.now()-T.pauseAt; T.paused=false; T.pauseAt=null; } else { T.paused=true; T.pauseAt=Date.now(); } save(); render(); };
+  $('#tkFinish').onclick=finishTrack;
+  $('#tkDiscard').onclick=()=>{ if(confirm('Discard this tracked activity?')){ detachTrack(); S.track=null; save(); go('workout'); } };
+  attachTrack(); paintTracker();
+}
+function paintTracker(){
+  const T=S.track; if(!T) return;
+  const pill=$('#trackPill'); const mov=trackMoving(T), mi=T.dist/MI;
+  if(pill) pill.querySelector('b').textContent=`${mi.toFixed(2)} mi · ${mmss(mov)}`;
+  if(!$('#tkTime')) return;
+  $('#tkTime').textContent=mov>=3600?`${Math.floor(mov/3600)}:${mmss(mov%3600).padStart(5,'0')}`:mmss(mov);
+  $('#tkDist').textContent=mi.toFixed(2); $('#tkAvg').textContent=paceTxt(mov,mi);
+  const cp=trackCurrentPace(T); $('#tkNow').textContent=cp&&!T.paused?mmss(cp):'–:––';
+  $('#tkCal').textContent=`${liveCal(T)} cal (est.)`; { const cf=climbFt(T.points); $('#tkGain').textContent=cf>3?`↗ ${cf} ft climb`:''; }
+  const g=$('#tkGps'); g.textContent=TRK.err==='denied'?'Location blocked':TRK.acc==null?'Finding GPS…':TRK.acc<=15?`GPS strong ±${Math.round(TRK.acc)} m`:TRK.acc<=40?`GPS ok ±${Math.round(TRK.acc)} m`:`GPS weak ±${Math.round(TRK.acc)} m`;
+  g.style.color=TRK.err==='denied'||(TRK.acc||99)>40?'var(--yellow)':'var(--green)';
+  $('#tkMap').innerHTML=routeSVG(T.points,{h:200});
+  if(T.splits.length){ $('#tkSplitsCard').style.display=''; $('#tkSplits').innerHTML=T.splits.map((s,i)=>`<div class="row between li"><span>Mile ${i+1}</span><b>${mmss(s)}</b></div>`).join(''); }
+  if(TRK.err==='denied' && !$('#tkDenied')) $('#tkMap').insertAdjacentHTML('afterend',`<div id="tkDenied" class="sub small" style="padding:10px">Allow location: iPhone Settings → Privacy & Security → Location Services → Safari Websites → "While Using the App", then reopen Coach.</div>`);
+}
+function downsample(pts,max=700){ if(pts.length<=max) return pts; const step=pts.length/max, out=[]; for(let i=0;i<max;i++) out.push(pts[Math.floor(i*step)]); out.push(pts[pts.length-1]); return out; }
+function finishTrack(){
+  const T=S.track; const mov=trackMoving(T), mi=T.dist/MI;
+  if(mi<0.03 && !confirm('Barely any distance was recorded. Save anyway?')) return;
+  detachTrack();
+  const min=Math.max(0.1,Math.round(mov/6)/10), est=cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0);
+  const c={id:uid(), date:dkey(T.start), type:T.type, min, dist:+mi.toFixed(2), cal:est.cal, est:true, gps:true, startAt:T.start,
+    splits:T.splits, gain:climbFt(T.points), route:downsample(T.points)};
+  S.cardio.push(c); S.track=null; save(); selDay=c.date; go('profile'); activitySheet(c.id);
+}
+/* ---------- tracked-activity details (map + stats) ---------- */
+function loadLeaflet(){
+  if(window.L) return Promise.resolve(true);
+  return new Promise(res=>{ const css=document.createElement('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+    const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(!!window.L); s.onerror=()=>res(false); document.head.appendChild(s);
+    setTimeout(()=>res(!!window.L),8000); });
+}
+function activitySheet(id){
+  const c=S.cardio.find(x=>x.id===id); if(!c) return;
+  const mi=c.dist||0, sec=c.min*60, est=cardioCalories(c.type,c.min,mi,c.intensity||'moderate',c.hr||0);
+  const best=c.splits&&c.splits.length?Math.min(...c.splits):null, smax=c.splits&&c.splits.length?Math.max(...c.splits):1;
+  sheet(`<div class="row between"><div><div class="eyebrow">${(GPS_TYPES[c.type]||{icon:'🏁'}).icon} ${new Date(c.startAt||parseKey(c.date)).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}${c.startAt?' · '+new Date(c.startAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</div>
+      <h2 style="margin:2px 0 10px">${esc(c.type)}${c.gps?' · GPS':''}</h2></div></div>
+    ${c.route&&c.route.length>1?`<div id="amap" class="nodrag" style="height:260px;border-radius:16px;overflow:hidden;background:var(--card2);margin-bottom:12px">${routeSVG(c.route,{h:260})}</div>`:''}
+    <div class="tiles three" style="gap:8px">
+      <div class="tile"><div class="lbl">Distance</div><div class="val">${mi?mi.toFixed(2):'—'}</div><div class="sub small">miles</div></div>
+      <div class="tile"><div class="lbl">Time</div><div class="val">${sec>=3600?Math.floor(sec/3600)+':'+mmss(sec%3600).padStart(5,'0'):mmss(sec)}</div><div class="sub small">moving</div></div>
+      <div class="tile"><div class="lbl">Avg pace</div><div class="val">${paceTxt(sec,mi)}</div><div class="sub small">/mi${mi?` · ${(mi/(sec/3600)).toFixed(1)} mph`:''}</div></div>
+      <div class="tile"><div class="lbl">Calories</div><div class="val">${(c.cal||est.cal).toLocaleString()}</div><div class="sub small">${c.est?'estimated':'from watch'}</div></div>
+      <div class="tile"><div class="lbl">Best mile</div><div class="val">${best?mmss(best):'—'}</div><div class="sub small">split</div></div>
+      <div class="tile"><div class="lbl">Climb</div><div class="val">${c.gain!=null?c.gain:'—'}</div><div class="sub small">ft</div></div></div>
+    <div class="card tight" style="background:var(--card);margin-top:12px"><b>How calories were estimated</b><div class="sub small" style="margin-top:4px">${esc(est.how)}${!(S.profile.age&&S.profile.heightIn&&S.profile.sex)?' — add age, height and sex in Settings for a personal estimate.':''}</div></div>
+    ${c.splits&&c.splits.length?`<div class="card tight" style="background:var(--card)"><b>Splits</b>${c.splits.map((s,i)=>`<div class="row" style="gap:10px;margin-top:8px"><span class="sub small" style="width:46px">Mile ${i+1}</span>
+        <div class="grow" style="height:10px;border-radius:5px;background:var(--card3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(s/smax*100)}%;background:${s===best?'var(--green)':'var(--green-soft)'};border-radius:5px"></i></div><b style="width:48px;text-align:right">${mmss(s)}</b></div>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:6px"><button class="grow btn-ghost red" id="adel">Delete</button><button class="grow btn-green" data-close>Done</button></div>`, m=>{
+    m.querySelector('#adel').onclick=()=>{ if(confirm('Delete this activity?')){ S.cardio=S.cardio.filter(x=>x.id!==id); save(); m.remove(); render(); } };
+    if(c.route&&c.route.length>1) loadLeaflet().then(ok=>{ const el=m.querySelector('#amap'); if(!ok||!el||!document.body.contains(el)) return;
+      el.innerHTML=''; const map=L.map(el,{zoomControl:false,attributionControl:true});
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+      const ll=c.route.map(p=>[p[0],p[1]]), col=getComputedStyle(document.documentElement).getPropertyValue('--green').trim()||'#34c84a';
+      const line=L.polyline(ll,{color:col,weight:5,opacity:.95}).addTo(map);
+      L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).addTo(map);
+      L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ee3b36',fillOpacity:1}).addTo(map);
+      map.fitBounds(line.getBounds(),{padding:[22,22]}); });
+  });
+}
+function runsCard(){
+  const list=[...S.cardio].filter(c=>c.dist||c.gps).sort((a,b)=>(b.startAt||+parseKey(b.date))-(a.startAt||+parseKey(a.date)));
+  const last=list[0], wk=list.filter(c=>parseKey(c.date)>=sunday(new Date())), wkMi=wk.reduce((a,c)=>a+(c.dist||0),0);
+  return `<div class="card"><div class="row between"><h2>Runs & walks</h2><button class="btn-green" id="gpsStart" style="font-size:15px;padding:8px 14px">📍 Start</button></div>
+    ${last?`<div class="tap" data-act="${last.id}" style="margin-top:12px;display:flex;gap:12px;align-items:center">
+        <div style="width:92px;height:72px;border-radius:12px;background:var(--card2);flex-shrink:0;overflow:hidden">${last.route&&last.route.length>1?routeSVG(last.route,{w:92,h:72,stroke:3,dots:false}):'<div style="font-size:30px;text-align:center;line-height:72px">'+((GPS_TYPES[last.type]||{icon:'🏁'}).icon)+'</div>'}</div>
+        <div class="grow" style="min-width:0"><div style="font-weight:650">${esc(last.type)} · ${new Date(last.startAt||parseKey(last.date)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>
+          <div style="font-size:20px;font-weight:700;margin:2px 0">${(last.dist||0).toFixed(2)} mi <span class="sub" style="font-size:14px;font-weight:500">· ${paceTxt(last.min*60,last.dist)}/mi</span></div>
+          <div class="sub small">${mmss(last.min*60)} · ${(last.cal||0).toLocaleString()} cal · tap for map</div></div></div>
+      ${list.slice(1,4).map(c=>`<div class="li tap row between" data-act="${c.id}" style="font-size:15px"><span>${(GPS_TYPES[c.type]||{icon:'🏁'}).icon} ${new Date(c.startAt||parseKey(c.date)).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><span>${(c.dist||0).toFixed(2)} mi · ${paceTxt(c.min*60,c.dist)}/mi</span></div>`).join('')}
+      <div class="sub small" style="margin-top:8px">This week: ${wkMi.toFixed(1)} mi over ${wk.length} ${wk.length===1?'activity':'activities'}</div>`
+     :`<div class="sub small" style="margin-top:8px">Track a run, walk, hike or ride with your phone's GPS — distance, pace, splits, route map and calories.</div>`}</div>`;
+}
+
+/* =====================================================================
    BOOT
    ===================================================================== */
 $$('#nav button').forEach(b=>b.onclick=()=>{ if(b.dataset.tab==='workout') selDay=selDay||dkey(); go(b.dataset.tab); });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&rest.iv) tickRest(); });
 S.workouts.forEach(w=>{ if(w.prs==null||w.prs===0) w.prs=workoutPRs(w).length; });
 if(S.active) tab='workout';
+if(S.track){ tab='workout'; sub={track:true}; }
 applyTheme();
 render();
 if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
