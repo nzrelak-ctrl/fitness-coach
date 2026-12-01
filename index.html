@@ -2121,7 +2121,9 @@ function trackCurrentPace(T=S.track){ // sec per mile over the last ~45 s of mov
   const dt=end[2]-p[i][2]; return d>15&&dt>5 ? dt/(d/MI) : null; }
 function gpsTypeSheet(){
   sheet(`<h2>Track with GPS</h2><div class="sub small" style="margin-bottom:12px">Keep Coach open while you go — iPhone pauses GPS for web apps when the screen locks or you switch apps. The screen will stay on while tracking.</div>
-    <div class="tiles">${Object.entries(GPS_TYPES).map(([k,v])=>`<button data-gt="${k}" style="border-radius:16px;padding:18px 0;font-size:18px;font-weight:650">${v.icon} ${k}</button>`).join('')}</div>`, m=>{
+    <div class="tiles">${(()=>{ const c=S.wx&&Date.now()-S.wx.t<3*3600e3?sportcast():null;
+      return Object.entries(GPS_TYPES).map(([k,v])=>{ const r=c&&c.sports.find(x=>x.sp.gps===(k==='Hike'?'Walk':k));
+        return `<button data-gt="${k}" style="border-radius:16px;padding:14px 0;font-size:18px;font-weight:650">${v.icon} ${k}${r?`<div style="font-size:12px;font-weight:600;margin-top:4px;color:${r.now.col}">Sportcast: ${r.now.lab}</div>`:''}</button>`; }).join(''); })()}</div>`, m=>{
     m.querySelectorAll('[data-gt]').forEach(b=>b.onclick=()=>{ m.remove(); startTrack(b.dataset.gt); });
   });
 }
@@ -2297,9 +2299,9 @@ async function loadWx(force, ask){
       L.t=Date.now(); S.wxLoc=L; S.wxAllowed=true;
     }
     const fc=await (await fetch(L.hourly,{headers:{Accept:'application/geo+json'}})).json();
-    const per=(fc.properties?.periods||[]).filter(x=>new Date(x.endTime)>new Date()).slice(0,12);
+    const per=(fc.properties?.periods||[]).filter(x=>new Date(x.endTime)>new Date()).slice(0,24);
     if(!per.length) throw new Error('no forecast');
-    S.wx={t:Date.now(), name:L.name, office:L.office, hourly:per.map(x=>({time:x.startTime,temp:x.temperature,short:x.shortForecast,day:x.isDaytime,
+    S.wx={t:Date.now(), name:L.name, office:L.office, lat:L.lat, lon:L.lon, hourly:per.map(x=>({time:x.startTime,temp:x.temperature,short:x.shortForecast,day:x.isDaytime,
       pop:x.probabilityOfPrecipitation?.value??0, wind:`${x.windDirection||''} ${x.windSpeed||''}`.trim(), rh:x.relativeHumidity?.value??null,
       dew:x.dewpoint?.value!=null?Math.round(x.dewpoint.value*9/5+32):null}))};
     save();
@@ -2308,6 +2310,91 @@ async function loadWx(force, ask){
   const chip=$('#wxChip'); if(chip) chip.innerHTML=wxChipHTML();
   if(ask&&S.wx&&!document.querySelector('.modal')) wxSheet();
 }
+/* ---------- WBGT estimate + Sportcast ----------
+   Inputs per hour (NWS hourly): air temp, dew point / RH, wind, sky condition text, time + location (for sun angle).
+   Method: clear-sky sun (Haurwitz) × cloud factor (Kasten–Czeplak) → black-globe temp from a simple
+   globe heat balance (150 mm globe) → natural wet-bulb ≈ Stull psychrometric wet-bulb + radiation term →
+   WBGT = 0.7·Tnwb + 0.2·Tg + 0.1·Ta. An estimate in sun at ~2 m, not a measured value. */
+function solarElev(date,lat,lon){
+  const d=new Date(date), r=Math.PI/180, doy=Math.floor((d-new Date(Date.UTC(d.getUTCFullYear(),0,0)))/864e5);
+  const g=2*Math.PI/365*(doy-1+(d.getUTCHours()-12)/24);
+  const decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const eqt=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  const tst=d.getUTCHours()*60+d.getUTCMinutes()+eqt+4*lon, ha=(tst/4-180)*r;
+  const cz=Math.sin(lat*r)*Math.sin(decl)+Math.cos(lat*r)*Math.cos(decl)*Math.cos(ha);
+  return Math.asin(Math.max(-1,Math.min(1,cz)))/r;
+}
+function skyCover(short){ const s=(short||'').toLowerCase();
+  if(/thunder|rain|shower|drizzle|snow|sleet|fog|overcast|^cloudy/.test(s)) return 0.95; if(/mostly cloudy/.test(s)) return 0.8;
+  if(/partly/.test(s)) return 0.5; if(/mostly sunny|mostly clear/.test(s)) return 0.25; return 0.05; }
+const windMph=w=>{ const n=(String(w||'').match(/\d+/g)||[]).map(Number); return n.length?n.reduce((a,b)=>a+b,0)/n.length:5; };
+function wbgtHour(h,lat,lon){
+  const Ta=(h.temp-32)*5/9, Td=h.dew!=null?(h.dew-32)*5/9:Ta-8;
+  const RH=h.rh!=null?h.rh:Math.min(100,100*Math.exp(17.625*Td/(243.04+Td))/Math.exp(17.625*Ta/(243.04+Ta)));
+  const Tw=Ta*Math.atan(0.151977*Math.sqrt(RH+8.313659))+Math.atan(Ta+RH)-Math.atan(RH-1.676331)+0.00391838*RH**1.5*Math.atan(0.023101*RH)-4.686035;
+  const el=lat!=null?solarElev(h.time,lat,lon):(h.day?45:-10), sz=Math.sin(Math.max(0,el)*Math.PI/180);
+  const S=sz>0?1098*sz*Math.exp(-0.057/sz)*(1-0.75*skyCover(h.short)**3.4):0;   // W/m²
+  const v=Math.max(0.5, windMph(h.windRaw||h.wind)*0.447*0.75);                    // m/s at ~2 m
+  const dTg=0.285*S/(13.5*v**0.6+6), Tg=Ta+dTg, Tnwb=Tw+0.1*dTg;
+  const wb=0.7*Tnwb+0.2*Tg+0.1*Ta;
+  return {wbgt:Math.round((wb*9/5+32)*10)/10, sun:Math.round(S), globe:Math.round(Tg*9/5+32)};
+}
+const WBGT_CAT=[[80,'Low','#34c84a','Normal activity; hydrate as usual.'],[85,'Moderate','#f3cf1a','Take breaks and drink every 15–20 min; watch for heat stress.'],
+  [88,'High','#ff8a1f','Shorten hard sessions, rest in shade often, hydrate aggressively.'],[90,'Very high','#ee3b36','Limit intense activity to short bouts; move hard workouts indoors or to early/late hours.'],
+  [999,'Extreme','#a970ff','Cancel or move strenuous outdoor activity indoors.']];
+const wbgtCat=f=>WBGT_CAT.find(c=>f<c[0]);
+function windChill(t,mph){ return t<=50&&mph>3 ? 35.74+0.6215*t-35.75*mph**0.16+0.4275*t*mph**0.16 : t; }
+const SPORTS=[
+  {k:'Running',icon:'🏃',heat:0,cold:15,wind:30,rain:0.6,gps:'Run'},
+  {k:'Cycling',icon:'🚴',heat:1,cold:30,wind:18,rain:1.1,gps:'Bike',ride:15},
+  {k:'Walking / hiking',icon:'🥾',heat:3,cold:10,wind:30,rain:0.8,gps:'Walk'},
+  {k:'Field sports',icon:'⚽',heat:0,cold:25,wind:25,rain:0.8},
+  {k:'Tennis / pickleball',icon:'🎾',heat:1,cold:45,wind:15,rain:1.3},
+  {k:'Golf',icon:'⛳',heat:3,cold:42,wind:20,rain:1.0}
+];
+function sportScore(sp,h,wb){
+  let sc=100, why=[], mph=windMph(h.windRaw||h.wind);
+  const f=wb.wbgt-sp.heat, hc=f<80?0:f<85?1:f<88?2:f<90?3:4;
+  if(hc){ sc-=[0,15,40,65,90][hc]; why.push([[0,15,40,65,90][hc],`WBGT ${Math.round(wb.wbgt)}° (${wbgtCat(wb.wbgt)[1].toLowerCase()} heat risk)`]); }
+  const wc=windChill(h.temp,mph+(sp.ride||0)), cl=`${wc<h.temp-2?(sp.ride?'riding wind chill':'wind chill'):'temp'} ${Math.round(wc)}°`;
+  if(wc<45){ const p=Math.round((45-Math.max(wc,sp.cold))*0.8); if(p>0){ sc-=p; why.push([p,cl]); } }
+  if(wc<sp.cold){ const p=wc<sp.cold-30?80:Math.min(60,Math.round((sp.cold-wc)*3)); sc-=p; why.push([p,cl]); }
+  if(h.pop>=30){ const p=Math.round((h.pop-20)*0.6*sp.rain); sc-=p; why.push([p,`${h.pop}% rain`]); }
+  if(mph>sp.wind){ const p=Math.round((mph-sp.wind)*4); sc-=p; why.push([p,`wind ${Math.round(mph)} mph`]); }
+  if(!h.day){ sc-=12; why.push([12,'dark']); }
+  if(/thunder/i.test(h.short)){ sc=Math.min(sc,8); why.push([999,'lightning risk']); }
+  sc=Math.max(0,Math.min(100,Math.round(sc))); why.sort((a,b)=>b[0]-a[0]);
+  const lab=sc>=80?['Great','var(--green)']:sc>=60?['Good','var(--green-soft)']:sc>=40?['Fair','var(--yellow)']:sc>=20?['Poor','var(--orange)']:['Avoid','var(--red)'];
+  return {sc, lab:lab[0], col:lab[1], why:why.length?why[0][1]:'ideal conditions'};
+}
+function sportcast(){
+  const w=S.wx; if(!w) return null; const lat=w.lat??S.wxLoc?.lat, lon=w.lon??S.wxLoc?.lon;
+  const hrs=w.hourly.map(h=>({h, wb:wbgtHour(h,lat,lon)}));
+  return { hrs, sports:SPORTS.map(sp=>{ const sc=hrs.map(x=>sportScore(sp,x.h,x.wb));
+    // best window: highest-scoring run of consecutive hours (≥ best−10) in the next 24 h
+    const top=Math.max(...sc.map(s=>s.sc)); let bi=0,bl=0;
+    for(let i=0;i<sc.length;i++){ if(sc[i].sc<top-10) continue; let j=i; while(j+1<sc.length&&sc[j+1].sc>=top-10) j++; if(j-i+1>bl){ bl=j-i+1; bi=i; } i=j; }
+    return {sp, now:sc[0], scores:sc, best:{from:hrs[bi].h.time, to:hrs[bi+bl-1].h.time, sc:sc[bi]}}; }) };
+}
+const hrTxt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric'}).replace(':00','').replace(' ','').toLowerCase();
+function sportcastHTML(){
+  const c=sportcast(); if(!c) return '';
+  const now=c.hrs[0], cat=wbgtCat(now.wb.wbgt), mx=c.hrs.reduce((a,x)=>x.wb.wbgt>a.wb.wbgt?x:a,c.hrs[0]);
+  return `<div class="card tight" style="background:var(--card);margin-top:12px"><div class="row between"><b>WBGT (heat stress)</b><span class="chip" style="background:${cat[2]}22;color:${cat[2]};font-weight:700">${cat[1]}</span></div>
+      <div class="row" style="gap:14px;margin-top:8px"><div style="font-size:34px;font-weight:750">${Math.round(now.wb.wbgt)}°F</div>
+        <div class="sub small">${cat[3]}<br>Peak next 24 h: <b style="color:var(--ink)">${Math.round(mx.wb.wbgt)}°</b> at ${hrTxt(mx.h.time)}</div></div>
+      <div class="wxhr" style="margin-top:10px">${c.hrs.map(x=>{ const k=wbgtCat(x.wb.wbgt); return `<div style="box-shadow:inset 0 -4px 0 ${k[2]}"><span class="sub small">${hrTxt(x.h.time)}</span><b>${Math.round(x.wb.wbgt)}°</b><span class="sub" style="font-size:11px">${x.h.temp}° air</span></div>`; }).join('')}</div>
+      <div class="sub" style="font-size:11.5px;margin-top:8px">Estimated in full sun from NWS temperature, dew point, wind and sky cover plus the sun angle — not a measured WBGT.</div></div>
+    <div class="card tight" style="background:var(--card)"><div class="row between"><b>🏅 Sportcast</b><span class="sub small">next 24 hours</span></div>
+      ${c.sports.map((s,i)=>`<details class="li" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
+          <div class="grow" style="min-width:0"><div style="font-weight:600">${s.sp.k}</div><div class="sub small">Now: ${esc(s.now.why)} · Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} (${s.best.sc.lab})</div></div>
+          <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700">${s.now.lab}</span></div></summary>
+        <div style="display:flex;gap:3px;margin-top:10px">${s.scores.map((x,j)=>`<i title="${hrTxt(c.hrs[j].h.time)}: ${x.lab} — ${x.why}" style="flex:1;height:18px;border-radius:4px;background:${x.col}"></i>`).join('')}</div>
+        <div class="row between sub" style="font-size:11px;margin-top:3px"><span>${hrTxt(c.hrs[0].h.time)}</span><span>${hrTxt(c.hrs[Math.floor(c.hrs.length/2)].h.time)}</span><span>${hrTxt(c.hrs[c.hrs.length-1].h.time)}</span></div>
+        </details>`).join('')}
+      <div class="sub" style="font-size:11.5px;margin-top:6px">Tap an activity for its 24-hour outlook. Ratings weigh heat (WBGT), wind chill, rain chance, wind, darkness and lightning for each activity.</div></div>`;
+}
+
 function runTip(h){
   if(/thunder/i.test(h.short)) return '⚡ Thunderstorms around — move your run inside or wait it out.';
   if(h.temp>=90||(h.dew||0)>=72) return '🥵 Hot and humid — slow your pace, run early or late and bring water.';
@@ -2319,7 +2406,7 @@ function runTip(h){
 }
 function wxSheet(){
   const w=S.wx; if(!w) return; const h=w.hourly[0], ago=Math.round((Date.now()-w.t)/60000);
-  sheet(`<div class="row between"><div><div class="eyebrow">📍 ${esc(w.name||'Your location')}</div><h2 style="margin:2px 0 0">Weather</h2></div><button class="chip" id="wxRef">↻ Refresh</button></div>
+  sheet(`<div class="row between"><div><div class="eyebrow">📍 ${esc(w.name||'Your location')}</div><h2 style="margin:2px 0 0">Weather & Sportcast</h2></div><button class="chip" id="wxRef">↻ Refresh</button></div>
     <div class="row" style="gap:14px;margin:14px 0"><span style="font-size:56px;line-height:1">${wxEmoji(h.short,h.day)}</span>
       <div><div style="font-size:44px;font-weight:750;line-height:1">${h.temp}°F</div><div class="sub">${esc(h.short)}</div></div></div>
     <div class="tiles three" style="gap:8px;margin-bottom:12px"><div class="tile"><div class="lbl">Rain</div><div class="val">${h.pop}%</div></div>
@@ -2327,7 +2414,8 @@ function wxSheet(){
       <div class="tile"><div class="lbl">Dew point</div><div class="val">${h.dew!=null?h.dew+'°':'—'}</div></div></div>
     <div class="coachline" style="margin:0 0 12px">${runTip(h)}</div>
     <div class="sub small" style="margin-bottom:6px">Next 12 hours</div>
-    <div class="wxhr">${w.hourly.map(x=>`<div><span class="sub small">${new Date(x.time).toLocaleTimeString([], {hour:'numeric'})}</span><b>${wxEmoji(x.short,x.day)}</b>${x.temp}°<div class="sub" style="font-size:11px;background:none;padding:0">${x.pop?x.pop+'%':''}</div></div>`).join('')}</div>
+    <div class="wxhr">${w.hourly.slice(0,12).map(x=>`<div><span class="sub small">${new Date(x.time).toLocaleTimeString([], {hour:'numeric'})}</span><b>${wxEmoji(x.short,x.day)}</b>${x.temp}°<div class="sub" style="font-size:11px;background:none;padding:0">${x.pop?x.pop+'%':''}</div></div>`).join('')}</div>
+    ${sportcastHTML()}
     <div class="sub small" style="margin-top:12px">National Weather Service hourly forecast${w.office?` · ${esc(w.office)} office`:''} · updated ${ago<1?'just now':ago+' min ago'}</div>
     <button class="block btn-green" data-close style="margin-top:14px">Done</button>`, m=>{
     m.querySelector('#wxRef').onclick=()=>{ m.remove(); loadWx(true,true); };
