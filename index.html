@@ -16,8 +16,8 @@
 :root{
   --bg:#0b0c0d; --card:#1a1b1d; --card2:#242528; --card3:#2e2f33; --line:#2c2d31;
   --ink:#fff; --ink2:#a1a3a8; --muted:#6c6e74;
-  --green:#34c84a; --green-soft:#8be08f; --green-ink:#062b0c; --green-dim:#1f3d24; --green-line:#1f5a2a; --green-rgb:52,200,74;
-  --blue:#6cc7f6; --blue-ink:#06263a; --orange:#ff6b14; --red:#ee3b36; --yellow:#f3cf1a;
+  --green:#3b9eff; --green-soft:#9ccbff; --green-ink:#031a33; --green-dim:#172c45; --green-line:#1d4370; --green-rgb:59,158,255;
+  --blue:#2dd4bf; --blue-ink:#03302a; --orange:#ff6b14; --red:#ee3b36; --yellow:#f3cf1a;
   --body:#2b2d30; --body-line:#0b0c0d;
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
 }
@@ -2029,7 +2029,7 @@ function renderSettings(v){
       <div class="sub small">Age, sex and height make cardio calorie estimates more accurate.</div></div>
     <div class="card"><h3 style="margin-bottom:12px">Appearance</h3>
       <div class="sub small" style="margin-bottom:8px">Accent color</div>
-      <div class="row" style="flex-wrap:wrap;gap:12px">${Object.entries(ACCENTS).map(([k,a])=>`<button data-acc="${k}" title="${k}" style="width:42px;height:42px;padding:0;background:${a[0]};box-shadow:${(st.accent||'green')===k?'0 0 0 3px var(--bg),0 0 0 5px #fff':'none'}"></button>`).join('')}</div>
+      <div class="row" style="flex-wrap:wrap;gap:12px">${Object.entries(ACCENTS).map(([k,a])=>`<button data-acc="${k}" title="${k}" style="width:42px;height:42px;padding:0;background:${a[0]};box-shadow:${(st.accent||'blue')===k?'0 0 0 3px var(--bg),0 0 0 5px #fff':'none'}"></button>`).join('')}</div>
       <div class="sub small" style="margin:16px 0 8px">Background</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(BGS).map(([k,b])=>`<button data-bg="${k}" class="chip ${(st.bg||'black')===k?'on':''}" style="padding:8px 14px"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b[2]};border:1px solid #555"></span>${b[0]}</button>`).join('')}</div></div>
     <div class="card"><h3 style="margin-bottom:8px">Nutrition search</h3>
@@ -2089,7 +2089,7 @@ const ACCENTS={
 const BGS={ black:['Black','#0b0c0d','#1a1b1d','#242528','#2e2f33','#2c2d31'], oled:['True black','#000000','#121213','#1c1c1e','#2a2a2d','#232325'],
   charcoal:['Charcoal','#17181b','#222327','#2c2d32','#37383d','#34353a'], navy:['Navy','#0a1020','#141c30','#1c263d','#26314b','#222c44'] };
 function applyTheme(){
-  const a=ACCENTS[S.settings.accent]||ACCENTS.green, b=BGS[S.settings.bg]||BGS.black, st=document.documentElement.style;
+  const a=ACCENTS[S.settings.accent]||ACCENTS.blue, b=BGS[S.settings.bg]||BGS.black, st=document.documentElement.style;
   [['--green',a[0]],['--green-soft',a[1]],['--green-ink',a[2]],['--green-dim',a[3]],['--green-line',a[4]],['--green-rgb',a[5]],
    ['--bg',b[1]],['--card',b[2]],['--card2',b[3]],['--card3',b[4]],['--line',b[5]]].forEach(([k,v])=>st.setProperty(k,v));
   document.querySelector('meta[name=theme-color]').setAttribute('content',b[1]);
