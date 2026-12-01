@@ -2068,7 +2068,8 @@ function renderSettings(v){
       <div class="row"><button class="grow" id="exp">Export backup</button><button class="grow" id="imp">Import backup</button></div>
       <input type="file" id="impf" accept=".json,application/json" style="display:none">
       <button class="block btn-ghost red" id="wipe" style="margin-top:8px">Reset to starting data</button></div>
-    <div class="sub small" style="text-align:center">Coach v2 · works offline · all coaching is on-device</div>`;
+    <div class="sub small" style="text-align:center">Coach · works offline · all coaching is on-device<br><span id="swver">Background worker: checking…</span></div>`;
+  if(navigator.serviceWorker?.controller) navigator.serviceWorker.controller.postMessage('version'); else $('#swver').textContent='Background worker: not running (open Coach from the Home Screen)';
   $('#back').onclick=()=>go('profile');
   const num=(id,set)=>$(id).onchange=e=>{ const x=+e.target.value; if(x>0){ set(x); save(); } };
   $('#pn').onchange=e=>{ P.name=e.target.value.trim().replace(/^@/,''); save(); };
@@ -2584,7 +2585,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(S.wx
 // opened from an alert → show the weather & Sportcast pop-up
 const openWx=()=>{ if(S.wx){ go('profile'); setTimeout(()=>wxSheet(),50); } };
 if(new URLSearchParams(location.search).get('open')==='weather'){ history.replaceState(null,'',location.pathname); openWx(); }
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); });
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); if(e.data&&e.data.version){ const el=$('#swver'); if(el) el.textContent=`Background worker: ${e.data.version}${e.data.version>='coach-v23'?' · can show background alerts':' · too old for background alerts — close & reopen Coach'}`; } });
 if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

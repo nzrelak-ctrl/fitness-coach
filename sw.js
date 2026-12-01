@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever index.html changes.
-const VERSION = 'coach-v24';
+const VERSION = 'coach-v25';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './restaurants.json', './sportcast-core.js'];
 
 self.addEventListener('install', e => {
@@ -26,6 +26,9 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );
 });
+
+// The app asks which version of this worker is running (shown in Settings).
+self.addEventListener('message', e => { if (e.data === 'version' && e.source) e.source.postMessage({ version: VERSION }); });
 
 // Background Sportcast alerts pushed by the scheduled GitHub job.
 self.addEventListener('push', e => {
