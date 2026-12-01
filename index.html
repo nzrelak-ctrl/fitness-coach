@@ -2473,7 +2473,7 @@ function alertsCardHTML(){
     <button class="block" id="alTest">Send a test alert now</button>
     <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
       <div class="row between"><b>Background alerts</b>${c.server?'<span class="chip on">On</span>':''}</div>
-      <div class="sub small" style="margin:4px 0 10px">${c.server?'Your GitHub repo checks the forecast around <b>7 am</b> and <b>noon</b> (Eastern) and pushes these alerts even when Coach is closed. Local alerts are paused so you don\'t get doubles.':'Get these alerts even when Coach is closed: your GitHub repo checks the NWS forecast around 7 am and noon and pushes them to this phone.'}</div>
+      <div class="sub small" style="margin:4px 0 10px">${c.server?'Your GitHub repo checks the forecast around <b>7 am</b> and <b>noon</b> (Central) and pushes these alerts even when Coach is closed. Local alerts are paused so you don\'t get doubles.':'Get these alerts even when Coach is closed: your GitHub repo checks the NWS forecast around 7 am and noon (Central) and pushes them to this phone.'}</div>
       ${c.server?`<div class="row"><button class="grow" id="srvOn">Update setup code</button><button class="grow btn-ghost red" id="srvOff">Turn off</button></div>`:`<button class="block btn-green" id="srvOn">Set up background alerts</button>`}</div></div>`;
 }
 const b64u=s=>{ const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,ch=>ch.charCodeAt(0)); };

@@ -1,12 +1,12 @@
 name: Sportcast alerts
 
 # Morning and midday check. GitHub runs cron in UTC and may start a few minutes late.
-#   12:10 UTC ≈ 7:10 am Eastern (8:10 am during daylight time)
-#   17:10 UTC ≈ 12:10 pm Eastern (1:10 pm during daylight time)
+#   13:10 UTC ≈ 7:10 am Central (8:10 am during daylight time)
+#   18:10 UTC ≈ 12:10 pm Central (1:10 pm during daylight time)
 on:
   schedule:
-    - cron: '10 12 * * *'
-    - cron: '10 17 * * *'
+    - cron: '10 13 * * *'
+    - cron: '10 18 * * *'
   workflow_dispatch:
     inputs:
       test:
