@@ -2048,7 +2048,7 @@ function renderSettings(v){
         <label class="f grow"><span>Sex</span><select id="psex"><option value="">—</option><option value="m" ${P.sex==='m'?'selected':''}>Male</option><option value="f" ${P.sex==='f'?'selected':''}>Female</option></select></label></div>
       <div class="row"><label class="f grow"><span>Height (ft)</span><input type="number" id="pft" value="${P.heightIn?Math.floor(P.heightIn/12):''}" inputmode="numeric"></label>
         <label class="f grow"><span>Height (in)</span><input type="number" id="pin" value="${P.heightIn?P.heightIn%12:''}" inputmode="numeric"></label></div>
-      <div class="sub small">Age, sex and height make cardio calorie estimates more accurate.</div></div>
+      <div class="sub small">Age, sex and height make cardio calorie estimates more accurate, and weight, height and age personalize Sportcast heat and cold ratings.</div></div>
     <div class="card"><h3 style="margin-bottom:12px">Appearance</h3>
       <div class="sub small" style="margin-bottom:8px">Accent color</div>
       <div class="row" style="flex-wrap:wrap;gap:12px">${Object.entries(ACCENTS).map(([k,a])=>`<button data-acc="${k}" title="${k}" style="width:42px;height:42px;padding:0;background:${a[0]};box-shadow:${(st.accent||'blue')===k?'0 0 0 3px var(--bg),0 0 0 5px #fff':'none'}"></button>`).join('')}</div>
@@ -2366,17 +2366,48 @@ const SPORTS=[
   {k:'Tennis / pickleball',icon:'🎾',heat:1,cold:45,wind:15,rain:1.3,snow:60,fog:10,humid:1.2},
   {k:'Golf',icon:'⛳',heat:3,cold:42,wind:20,rain:1.0,snow:60,fog:15,humid:0.5}
 ];
-function sportScore(sp,h,wb){
+/* Personal tolerance from body data.
+   • Surface-to-mass ratio (Mosteller BSA ÷ weight vs. a 70 kg / 175 cm reference): more skin per kg sheds heat
+     faster — better in heat, colder in cold; bigger/heavier bodies are the reverse.
+   • BMI as a body-fat proxy: higher → more heat stored and less heat tolerance, but more insulation in cold; very lean → colder.
+   • Age: from ~50, and especially 65+, sweating, thirst and shivering responses weaken (less tolerance both ways).
+   Returns °F shifts: heat < 0 = heat affects you sooner; cold > 0 = cold affects you sooner. */
+function personalShift(){
+  const P=S.profile, lb=latestWeight()||P.bodyweight, out={heat:0,cold:0,parts:[],have:{w:!!lb,h:!!P.heightIn,a:!!P.age}};
+  if(!lb) return out;
+  const kg=lb*0.4536;
+  if(P.heightIn){ const cm=P.heightIn*2.54, bmi=kg/(cm/100)**2, rf=Math.sqrt(cm*kg/3600)/kg/0.0263-1;
+    out.heat+=rf*6; out.cold+=rf*10;
+    if(Math.abs(rf)>0.04) out.parts.push(rf>0?'smaller frame sheds heat faster (better in heat, colder in cold)':'larger frame holds heat (hotter in heat, warmer in cold)');
+    if(bmi>=30){ out.heat-=3; out.cold-=3; out.parts.push(`BMI ${bmi.toFixed(0)}: less heat tolerance, more cold insulation`); }
+    else if(bmi>=25){ out.heat-=1.5; out.cold-=1.5; out.parts.push(`BMI ${bmi.toFixed(0)}: slightly less heat tolerance`); }
+    else if(bmi<18.5){ out.cold+=4; out.parts.push(`BMI ${bmi.toFixed(0)}: lean — feels cold sooner`); }
+  } else { if(lb>220){ out.heat-=2; out.parts.push('heavier body holds more heat'); } if(lb<130){ out.cold+=3; out.parts.push('lighter body cools faster'); } }
+  if(P.age>=65){ out.heat-=3; out.cold+=5; out.parts.push(`age ${P.age}: weaker sweat & shiver response`); }
+  else if(P.age>=50){ out.heat-=1.5; out.cold+=2; out.parts.push(`age ${P.age}: slightly reduced heat & cold tolerance`); }
+  else if(P.age&&P.age<16){ out.heat-=1; out.cold+=2; out.parts.push('younger athletes heat up and chill faster'); }
+  out.heat=Math.max(-8,Math.min(4,Math.round(out.heat*2)/2)); out.cold=Math.max(-6,Math.min(10,Math.round(out.cold*2)/2));
+  return out;
+}
+const fmtShift=(v,kind)=>v===0?`${kind} typical`:kind==='heat'?(v<0?`heat hits you ${-v}° sooner`:`${v}° more heat tolerance`):(v>0?`cold hits you ${v}° sooner`:`${-v}° more cold tolerance`);
+function personalLine(ps=personalShift()){
+  const P=S.profile, lb=latestWeight()||P.bodyweight;
+  if(!ps.have.h||!ps.have.a) return `<div class="sub" style="font-size:12px;margin-top:4px">👤 Add your height and age in Settings to personalize these ratings.</div>`;
+  return `<div class="sub" style="font-size:12px;margin-top:4px">👤 Tuned to you (${fw(lb)} lb · ${Math.floor(P.heightIn/12)}'${P.heightIn%12}" · ${P.age} y): ${fmtShift(ps.heat,'heat')}, ${fmtShift(ps.cold,'cold')}.</div>`;
+}
+function sportScore(sp,h,wb,ps=personalShift()){
   const mph=windMph(h.wind), f=[], add=(name,val,p,note)=>f.push({name,val,p:Math.max(0,Math.round(p)),note});
   // heat stress (WBGT flag)
-  const hf=wb.wbgt-sp.heat, hc=hf<80?0:hf<85?1:hf<88?2:hf<90?3:4;
-  add('Heat',`WBGT ${Math.round(wb.wbgt)}°`,[0,15,40,65,90][hc],hc?wbgtCat(wb.wbgt)[1].toLowerCase()+' heat risk':'');
+  const hf=wb.wbgt-sp.heat-ps.heat, hc=hf<80?0:hf<85?1:hf<88?2:hf<90?3:4;
+  const hp=hf<78?0:hf<80?(hf-78)*2:hf<85?4+(hf-80)*3:hf<88?19+(hf-85)*7:hf<90?40+(hf-88)*12:Math.min(95,64+(hf-90)*8);
+  add('Heat',`WBGT ${Math.round(wb.wbgt)}°${ps.heat?` (≈${Math.round(wb.wbgt-ps.heat)}° for you)`:''}`,hp,hc?wbgtCat(wb.wbgt)[1].toLowerCase()+' heat risk':'');
   // humidity — muggy air slows sweat cooling even below heat-flag levels
-  add('Humidity',h.dew!=null?`dew pt ${h.dew}°`:'—',h.dew!=null&&h.temp>60&&h.dew>=62?(h.dew-62)*sp.humid:0,h.dew>=70?'oppressive':h.dew>=65?'muggy':'');
+  add('Humidity',h.dew!=null?`dew pt ${h.dew}°`:'—',h.dew!=null&&h.temp>60&&h.dew>=62+ps.heat?(h.dew-62-ps.heat)*sp.humid:0,h.dew>=70?'oppressive':h.dew>=65?'muggy':'');
   // cold / wind chill (cycling adds its own riding wind)
   const wc=windChill(h.temp,mph+(sp.ride||0));
-  let cp=wc<45?(45-Math.max(wc,sp.cold))*0.8:0; if(wc<sp.cold) cp+=wc<sp.cold-30?80:Math.min(60,(sp.cold-wc)*3);
-  add('Cold',`${wc<h.temp-2?(sp.ride?'riding chill':'wind chill'):'temp'} ${Math.round(wc)}°`,cp,wc<sp.cold?'too cold':wc<45?'chilly':'');
+  const cold=sp.cold+ps.cold, mild=45+ps.cold;
+  let cp=wc<mild?(mild-Math.max(wc,cold))*0.8:0; if(wc<cold) cp+=wc<cold-30?80:Math.min(60,(cold-wc)*3);
+  add('Cold',`${wc<h.temp-2?(sp.ride?'riding chill':'wind chill'):'temp'} ${Math.round(wc)}°`,cp,wc<cold?'too cold':wc<mild?'chilly':'');
   // rain chance
   add('Rain',`${h.pop}% chance`,h.pop>=30?(h.pop-20)*0.6*sp.rain+(/rain|shower|drizzle/i.test(h.short)&&h.pop>=50?8:0):0,h.pop>=60?'likely':h.pop>=30?'possible':'');
   // wind
@@ -2397,7 +2428,8 @@ function sportScore(sp,h,wb){
 function sportcast(){
   const w=S.wx; if(!w) return null; const lat=w.lat??S.wxLoc?.lat, lon=w.lon??S.wxLoc?.lon;
   const hrs=w.hourly.map(h=>({h, wb:wbgtHour(h,lat,lon)}));
-  return { hrs, sports:SPORTS.map(sp=>{ const sc=hrs.map(x=>sportScore(sp,x.h,x.wb));
+  const ps=personalShift();
+  return { hrs, ps, sports:SPORTS.map(sp=>{ const sc=hrs.map(x=>sportScore(sp,x.h,x.wb,ps));
     // best window: highest-scoring run of consecutive hours (≥ best−10) in the next 24 h
     const top=Math.max(...sc.map(s=>s.sc)); let bi=0,bl=0;
     for(let i=0;i<sc.length;i++){ if(sc[i].sc<top-10) continue; let j=i; while(j+1<sc.length&&sc[j+1].sc>=top-10) j++; if(j-i+1>bl){ bl=j-i+1; bi=i; } i=j; }
@@ -2440,6 +2472,7 @@ function sportcastHTML(){
       <div class="sub small" id="wxPick" style="min-height:18px;text-align:center">Tap a bar for that hour</div>
       <div class="sub" style="font-size:11.5px;margin-top:4px">WBGT is estimated in full sun from NWS temperature, dew point, wind and sky cover plus the sun angle — not a measured value.</div></div>
     <div class="card tight" style="background:var(--card)"><div class="row between"><b>🏅 Sportcast</b><span class="sub small">next 24 hours</span></div>
+      ${personalLine(c.ps)}${c.ps.parts.length?`<div class="sub" style="font-size:11.5px;margin:2px 0 4px 20px">${c.ps.parts.map(esc).join(' · ')}</div>`:''}
       ${c.sports.map((s,si)=>{ const bi=c.hrs.findIndex(x=>x.h.time===s.best.from);
         return `<details class="li" data-si="${si}" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
           <div class="grow" style="min-width:0"><div style="font-weight:600">${s.sp.k}</div><div class="sub small">Now: ${esc(s.now.why)} · Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} (${s.best.sc.lab})</div></div>
@@ -2452,7 +2485,7 @@ function sportcastHTML(){
             <div class="sub small" style="margin:2px 0 6px">${wxEmoji(hh.short,hh.day)} ${hh.temp}°F · ${esc(hh.short)}</div>${x.f.map(fRow).join('')}</div>`; }).join('')}</div>
         <div class="sub" style="font-size:11px;text-align:center;margin-top:4px">Swipe for each hour · tap the color strip to jump</div>
         </details>`; }).join('')}
-      <div class="sub" style="font-size:11.5px;margin-top:6px">Each rating starts at 100 and loses points for heat (WBGT), humidity, cold/wind chill, rain chance, wind, snow/ice, fog, darkness and lightning — tuned per activity. Tap one to see the breakdown.</div></div>`;
+      <div class="sub" style="font-size:11.5px;margin-top:6px">Each rating starts at 100 and loses points for heat (WBGT), humidity, cold/wind chill, rain chance, wind, snow/ice, fog, darkness and lightning — tuned per activity and to your body (weight, height, age). Tap one to see the breakdown.</div></div>`;
 }
 function bindWxChart(m){
   const c=sportcast(); if(!c) return;
@@ -2477,6 +2510,7 @@ function sportcastCard(){
       <div class="grow" style="min-width:0"><div style="font-weight:600;font-size:15px">${s.sp.k}</div><div class="sub" style="font-size:12px">Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} · ${esc(s.now.why)}</div></div>
       <div style="display:flex;gap:2px;width:54px">${s.scores.slice(0,12).map(x=>`<i style="flex:1;height:14px;border-radius:2px;background:${x.col}"></i>`).join('')}</div>
       <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700;font-size:12.5px;min-width:66px;justify-content:center">${s.now.lab} ${s.now.sc}</span></div>`).join('')}</div>
+    ${personalLine(c.ps)}
     <div class="sub" style="font-size:11.5px;margin-top:6px">Mini bars = next 12 hours · tap an activity for the hour-by-hour breakdown · NWS ${esc(S.wx.name||'')}</div></div>`;
 }
 
