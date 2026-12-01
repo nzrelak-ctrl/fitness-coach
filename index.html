@@ -292,20 +292,22 @@ body{padding-bottom:calc(96px + var(--safe-b))}
    ===================================================================== */
 const MUSCLES = {
   upperChest:'Upper Chest', chest:'Lower Chest', shoulders:'Front Delts', sideDelts:'Side Delts', rearDelts:'Rear Delts', biceps:'Biceps', triceps:'Triceps', forearms:'Forearms',
-  traps:'Trapezius', lats:'Lats', upperBack:'Upper Back', lowerBack:'Lower Back', abs:'Abs', obliques:'Obliques',
+  traps:'Trapezius', lats:'Upper Lats', lowerLats:'Lower Lats', upperBack:'Upper Back', lowerBack:'Lower Back', abs:'Abs', obliques:'Obliques',
   quads:'Quads', hamstrings:'Hamstrings', glutes:'Glutes', calves:'Calves', abductors:'Abductors', adductors:'Adductors'
 };
 // weekly "growth zone" set targets (sets where the muscle is the main focus)
-const TARGET = { upperChest:8, chest:10, shoulders:6, sideDelts:10, rearDelts:8, biceps:12, triceps:12, forearms:6, traps:8, lats:14, upperBack:12,
+const TARGET = { upperChest:8, chest:10, shoulders:6, sideDelts:10, rearDelts:8, biceps:12, triceps:12, forearms:6, traps:8, lats:8, lowerLats:8, upperBack:12,
   lowerBack:6, abs:8, obliques:4, quads:14, hamstrings:10, glutes:10, calves:8, abductors:6, adductors:6 };
 const GROUPS = { Shoulders:['shoulders','sideDelts','rearDelts'], Chest:['upperChest','chest'], Arms:['biceps','triceps','forearms'],
-  Core:['abs','obliques','lowerBack'], Legs:['quads','hamstrings','glutes','calves','abductors','adductors'], Back:['lats','upperBack','traps'] };
+  Core:['abs','obliques','lowerBack'], Legs:['quads','hamstrings','glutes','calves','abductors','adductors'], Back:['lats','lowerLats','upperBack','traps'] };
 const LIB = {
-  'Pull Ups':[['lats','upperBack'],['biceps','rearDelts'],0,1], 'Chin Ups':[['lats','biceps'],['upperBack'],0,1],
-  'Cable Lat Pulldown':[['lats'],['biceps','upperBack']], 'MTS Row':[['upperBack','lats'],['biceps','rearDelts'],1],
-  'Cable Wide Row':[['upperBack'],['lats','rearDelts','biceps']], 'Seated Cable Row':[['upperBack','lats'],['biceps']],
-  'Barbell Row':[['upperBack','lats'],['biceps','lowerBack']], 'T-Bar Row':[['upperBack','lats'],['biceps']],
-  'Single Arm Dumbbell Row':[['lats','upperBack'],['biceps'],1], 'Straight Arm Pulldown':[['lats'],[]],
+  'Pull Ups':[['lats','upperBack'],['lowerLats','biceps','rearDelts'],0,1], 'Chin Ups':[['lowerLats','biceps'],['lats','upperBack'],0,1],
+  'Cable Lat Pulldown':[['lats'],['lowerLats','biceps','upperBack']], 'MTS Row':[['upperBack','lowerLats'],['lats','biceps','rearDelts'],1],
+  'Cable Wide Row':[['upperBack'],['lats','rearDelts','biceps']], 'Seated Cable Row':[['upperBack','lowerLats'],['lats','biceps']],
+  'Barbell Row':[['upperBack','lowerLats'],['lats','biceps','lowerBack']], 'T-Bar Row':[['upperBack','lowerLats'],['lats','biceps']],
+  'Single Arm Dumbbell Row':[['lowerLats','upperBack'],['lats','biceps'],1], 'Straight Arm Pulldown':[['lowerLats'],['lats']],
+  'Wide Grip Lat Pulldown':[['lats'],['upperBack','biceps']], 'Close Grip Lat Pulldown':[['lowerLats'],['lats','biceps']],
+  'Single Arm Cable Pulldown':[['lowerLats'],['lats','biceps'],1], 'Dumbbell Pullover':[['lowerLats','lats'],['chest','triceps']],
   'Dumbbell Shrug':[['traps'],['forearms'],1], 'Barbell Shrug':[['traps'],['forearms']],
   'Cable Rear Delt Fly':[['rearDelts'],['upperBack'],1], 'Reverse Pec Deck':[['rearDelts'],['upperBack']], 'Face Pull':[['rearDelts'],['upperBack','traps']],
   'EZ Bar JM Press':[['triceps'],['chest']], 'Cable Overhead Tricep Extension':[['triceps'],[],1],
@@ -376,6 +378,22 @@ const TIPS = {
   h:['Row the dumbbell toward your hip in an arc.','Lower until your arm is straight and your shoulder reaches down.'],
   x:['Don\'t twist your torso to heave the weight up.','Keep your neck in line with your spine.'],
   e:['Pull toward the hip, not the armpit, to bias the lats.']},
+'Wide Grip Lat Pulldown':{s:['Wide bar at the top pulley; grip well outside shoulder width.','Thigh pad snug; sit tall with a slight lean back.'],
+  h:['Pull the bar to your upper chest, driving your elbows down and out to the sides.','Let the bar rise until your arms are straight and you feel the stretch under your armpits.'],
+  x:['Never pull behind your neck.','Don\'t rock back to move the weight.'],
+  e:['Wide grip + elbows out biases the upper lats — think "elbows down to your back pockets".']},
+'Close Grip Lat Pulldown':{s:['V-handle or close neutral grip at the top pulley; thigh pad snug.'],
+  h:['Pull the handle to your upper chest, elbows tight to your sides, driving them toward your hips.','Return slowly to a full stretch overhead.'],
+  x:['Keep your torso fairly upright — leaning way back turns it into a row.'],
+  e:['Elbows-to-hips pulling targets the lower lats; pause for a second at the bottom.']},
+'Single Arm Cable Pulldown':{s:['Single handle at the top pulley; kneel or sit facing the stack, slightly to the side.'],
+  h:['Pull your elbow down and back toward your hip in a slight arc.','Let your arm rise all the way up for a big stretch.'],
+  x:['Don\'t twist your torso to finish the rep.'],
+  e:['One arm at a time lets you stretch further and feel the lower lat contract.']},
+'Dumbbell Pullover':{s:['Lie across or along a flat bench; hold one dumbbell over your chest with both hands.'],
+  h:['With a slight elbow bend, lower the dumbbell back behind your head in an arc until you feel a stretch.','Pull it back over your chest using your lats.'],
+  x:['Go only as deep as your shoulders comfortably allow; keep your ribs down.'],
+  e:['Think "pull with the armpits" — a great stretch-focused lat builder.']},
 'Straight Arm Pulldown':{s:['Rope or bar at the highest cable setting.','Step back, hinge slightly, arms straight in front at about eye level.'],
   h:['Keeping your elbows almost locked, sweep the handle down to your thighs.','Return slowly to shoulder height.'],
   x:['Avoid bending your elbows — that turns it into a triceps move.','Keep your ribs down; don\'t arch your lower back.'],
@@ -664,7 +682,7 @@ function exInfo(name){
 function repRange(name){
   const p = exInfo(name).p[0];
   if(['abs','obliques','calves','forearms','abductors','adductors'].includes(p)) return [10,15];
-  if(['quads','hamstrings','chest','upperChest','lats','upperBack','glutes','lowerBack'].includes(p) && !exInfo(name).bw) return [6,10];
+  if(['quads','hamstrings','chest','upperChest','lats','lowerLats','upperBack','glutes','lowerBack'].includes(p) && !exInfo(name).bw) return [6,10];
   return [8,12];
 }
 const incFor = w => w<=25 ? 2.5 : w<=150 ? 5 : w<=400 ? 10 : 20;
@@ -936,7 +954,8 @@ const BACK = [
   ['rearDelts', 'M64,76 C61,76 59,76 58,77 C56,80 54,85 53,92 C51,102 50,116 50,130 C55,116 62,102 72,88 Z'],
   ['upperBack', 'M73,89 C66,96 63,106 65,116 C74,118 85,113 92,104 C90,98 84,92 78,89 Z'],
   ['upperBack', 'M65,118 C63,124 64,130 68,133 C76,128 85,121 92,108 Z'],
-  ['lats',      'M65,132 C62,150 64,170 70,186 C77,196 88,201 98,202 L99,172 C96,154 94,134 93,112 C85,122 76,128 65,132 Z'],
+  ['lats',      'M65,132 C63,141 63,150 64,158 C75,156 86,153 95,150 C94,138 94,126 93,112 C85,122 76,128 65,132 Z'],
+  ['lowerLats', 'M64,158 C65,168 67,178 70,186 C77,196 88,201 98,202 L99,172 C97,162 96,156 95,150 C86,153 75,156 64,158 Z'],
   ['lowerBack', 'M94,138 C91,160 91,184 93,206 C95,210 98,210 99,206 L99,138 Z'],
   ['triceps',   'M45,110 C41,126 41,144 44,158 C45,142 46,126 48,112 Z'],
   ['triceps',   'M49,104 C43,120 43,140 47,160 C51,168 56,166 58,158 C60,142 58,124 55,108 C53,104 51,102 49,104 Z'],
