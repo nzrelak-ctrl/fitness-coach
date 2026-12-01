@@ -291,14 +291,14 @@ body{padding-bottom:calc(96px + var(--safe-b))}
    EXERCISE LIBRARY  name: [primary muscles, secondary muscles, unilateral?, bodyweight?]
    ===================================================================== */
 const MUSCLES = {
-  upperChest:'Upper Chest', chest:'Lower Chest', shoulders:'Shoulders', rearDelts:'Rear Delts', biceps:'Biceps', triceps:'Triceps', forearms:'Forearms',
+  upperChest:'Upper Chest', chest:'Lower Chest', shoulders:'Front Delts', sideDelts:'Side Delts', rearDelts:'Rear Delts', biceps:'Biceps', triceps:'Triceps', forearms:'Forearms',
   traps:'Trapezius', lats:'Lats', upperBack:'Upper Back', lowerBack:'Lower Back', abs:'Abs', obliques:'Obliques',
   quads:'Quads', hamstrings:'Hamstrings', glutes:'Glutes', calves:'Calves', abductors:'Abductors', adductors:'Adductors'
 };
 // weekly "growth zone" set targets (sets where the muscle is the main focus)
-const TARGET = { upperChest:8, chest:10, shoulders:12, rearDelts:8, biceps:12, triceps:12, forearms:6, traps:8, lats:14, upperBack:12,
+const TARGET = { upperChest:8, chest:10, shoulders:6, sideDelts:10, rearDelts:8, biceps:12, triceps:12, forearms:6, traps:8, lats:14, upperBack:12,
   lowerBack:6, abs:8, obliques:4, quads:14, hamstrings:10, glutes:10, calves:8, abductors:6, adductors:6 };
-const GROUPS = { Shoulders:['shoulders','rearDelts'], Chest:['upperChest','chest'], Arms:['biceps','triceps','forearms'],
+const GROUPS = { Shoulders:['shoulders','sideDelts','rearDelts'], Chest:['upperChest','chest'], Arms:['biceps','triceps','forearms'],
   Core:['abs','obliques','lowerBack'], Legs:['quads','hamstrings','glutes','calves','abductors','adductors'], Back:['lats','upperBack','traps'] };
 const LIB = {
   'Pull Ups':[['lats','upperBack'],['biceps','rearDelts'],0,1], 'Chin Ups':[['lats','biceps'],['upperBack'],0,1],
@@ -318,8 +318,10 @@ const LIB = {
   'Incline Barbell Bench Press':[['upperChest'],['chest','shoulders','triceps']], 'Incline Machine Press':[['upperChest'],['chest','shoulders','triceps']],
   'Low-to-High Cable Fly':[['upperChest'],['shoulders']], 'Incline Dumbbell Fly':[['upperChest'],['shoulders'],1],
   'Decline Bench Press':[['chest'],['triceps']], 'High-to-Low Cable Fly':[['chest'],['shoulders']],
-  'Dumbbell Shoulder Press':[['shoulders'],['triceps'],1], 'Machine Shoulder Press':[['shoulders'],['triceps']],
-  'Overhead Press':[['shoulders'],['triceps','upperBack']], 'Cable Lateral Raise':[['shoulders'],[],1], 'Dumbbell Lateral Raise':[['shoulders'],[],1],
+  'Dumbbell Shoulder Press':[['shoulders'],['sideDelts','triceps'],1], 'Machine Shoulder Press':[['shoulders'],['sideDelts','triceps']],
+  'Overhead Press':[['shoulders'],['sideDelts','triceps','upperBack']], 'Cable Lateral Raise':[['sideDelts'],[],1], 'Dumbbell Lateral Raise':[['sideDelts'],[],1],
+  'Machine Lateral Raise':[['sideDelts'],[]], 'Cable Y-Raise':[['sideDelts'],['rearDelts','traps']], 'Upright Row':[['sideDelts','traps'],['shoulders','biceps']],
+  'Arnold Press':[['shoulders','sideDelts'],['triceps'],1], 'Dumbbell Front Raise':[['shoulders'],['upperChest'],1], 'Cable Front Raise':[['shoulders'],['upperChest']],
   'Cable Drag Curls':[['biceps'],['forearms'],1], 'Preacher Curl Machine':[['biceps'],[]], 'Cable Hammer Curls':[['biceps'],['forearms'],1],
   'Dumbbell Curl':[['biceps'],['forearms'],1], 'Barbell Curl':[['biceps'],['forearms']], 'Hammer Curl':[['biceps'],['forearms'],1],
   'Cable Forearm Curls':[['forearms'],[]], 'Reverse Curl':[['forearms'],['biceps']],
@@ -486,6 +488,30 @@ const TIPS = {
   h:['Press up and slightly inward until your arms are almost straight.','Lower until the dumbbells reach about ear level.'],
   x:['Don\'t arch your lower back off the pad — brace your core.','Keep your elbows slightly in front of your body, not flared straight out to the sides.'],
   e:['Control the lowering phase; the stretch at the bottom is where growth happens.']},
+'Machine Lateral Raise':{s:['Seat height so your shoulders line up with the machine\'s pivot points.','Pads on the outside of your upper arms, just above the elbows.'],
+  h:['Raise your arms out to the sides to shoulder height, leading with the elbows.','Lower slowly until the weight almost touches.'],
+  x:['Don\'t shrug — keep your shoulders down away from your ears.'],
+  e:['Constant tension and no balance demands make it easy to push sets hard for side-delt growth.']},
+'Cable Y-Raise':{s:['Both pulleys at the lowest setting; cross the cables (left hand takes the right cable).','Stand tall in the middle, slight forward lean.'],
+  h:['Raise your arms up and out into a "Y" shape, thumbs up, to just above shoulder height.','Lower slowly.'],
+  x:['Go light — this is a small-muscle movement; heavy weight turns it into a shrug.'],
+  e:['Hits the side delts with some rear-delt and lower-trap help; great for shoulder health.']},
+'Upright Row':{s:['Cable bar, EZ bar or dumbbells; grip at least shoulder width.'],
+  h:['Pull the weight up close to your body, leading with the elbows, to about lower-chest height.','Lower under control.'],
+  x:['A wider grip and stopping at lower-chest height avoid pinching the shoulder — skip it if it hurts.'],
+  e:['Elbows higher than wrists the whole way — think "elbows to the ceiling".']},
+'Arnold Press':{s:['Seated, back supported; dumbbells in front of your shoulders, palms facing you.'],
+  h:['Press up while rotating your palms to face forward at the top.','Reverse the rotation on the way down.'],
+  x:['Move smoothly — no jerking the rotation under heavy weight.'],
+  e:['The rotation adds side-delt work to a front-delt press.']},
+'Dumbbell Front Raise':{s:['Stand tall, dumbbells in front of your thighs, slight elbow bend.'],
+  h:['Raise one or both arms straight in front to shoulder height; lower slowly.'],
+  x:['Don\'t swing or lean back to lift the weight.'],
+  e:['Most people get plenty of front-delt work from pressing — add these only if front delts lag.']},
+'Cable Front Raise':{s:['Rope or single handle at the low pulley, facing away from the stack.'],
+  h:['Raise to shoulder height in front of you; lower slowly.'],
+  x:['Keep your core braced so your lower back doesn\'t arch.'],
+  e:['Cables keep tension at the bottom where dumbbells don\'t.']},
 'Machine Shoulder Press':{s:['Seat height so the handles start at about shoulder level.'],
   h:['Press up until almost locked; lower to shoulder level.'],
   x:['Keep your back on the pad and your core braced.'],
@@ -875,7 +901,8 @@ const FRONT = [
   [null,        'M89,52 C91,60 95,68 98,75 L94,76 C90,68 87,60 86,54 Z'],
   ['traps',     'M87,59 C83,66 73,70 63,73 C74,76 86,77 96,75 C92,70 89,65 87,59 Z'],
   ['triceps',   'M44,104 C40,122 40,142 42,160 C43,144 46,126 50,114 Z'],
-  ['shoulders', 'M68,72 C55,73 46,84 44,100 C43,112 46,122 50,131 C53,120 57,110 62,102 C67,94 72,86 77,79 C74,75 71,73 68,72 Z'],
+  ['sideDelts', 'M62,73 C53,75 46,84 44,100 C43,112 46,122 50,131 C51,118 52,104 55,92 C57,84 59,78 62,73 Z'],
+  ['shoulders', 'M68,72 C65,72 63,72 62,73 C59,78 57,84 55,92 C52,104 51,118 50,131 C53,120 57,110 62,102 C67,94 72,86 77,79 C74,75 71,73 68,72 Z'],
   ['upperChest','M99,76 C88,73 78,76 73,81 C69,86 66,91 64,96 C76,93 88,93 99,95 Z'],
   ['chest',     'M99,95 C88,93 76,93 64,96 C62,100 61,104 61,108 C65,118 76,124 88,124 C94,124 98,120 99,114 Z'],
   ['obliques',  'M62,112 L71,121 L64,127 Z'], ['obliques','M63,128 L71,135 L65,142 Z'], ['obliques','M64,144 L71,149 L66,155 Z'],
@@ -900,12 +927,13 @@ const FRONT = [
   ['calves',    'M81,328 C90,338 95,356 93,376 C91,390 86,396 82,392 C82,372 81,350 81,328 Z'],
   [null,        'M72,410 C70,420 68,428 74,432 C82,434 92,432 94,426 C94,418 92,410 90,406 L76,406 Z']
 ];
-const FRONT_D = ['M60,79 C55,92 51,106 49,124','M74,86 C84,86 92,87 99,88','M68,100 C78,104 90,108 99,108','M64,94 C74,98 86,102 98,102',
+const FRONT_D = ['M74,86 C84,86 92,87 99,88','M68,100 C78,104 90,108 99,108','M64,94 C74,98 86,102 98,102',
   'M53,128 C51,142 51,154 52,166','M46,176 C42,196 38,214 35,230','M70,142 L84,151','M68,158 L85,168','M69,174 L86,184',
   'M76,224 C77,252 79,278 80,300','M65,240 C65,262 65,284 66,302','M75,340 L77,392','M86,342 C89,356 89,372 87,386'];
 const BACK = [
   ['traps',     'M100,50 C96,58 92,64 84,68 C76,72 66,74 60,77 C72,82 84,88 91,96 C95,114 98,134 100,156 Z'],
-  ['rearDelts', 'M64,76 C54,77 46,86 44,100 C43,112 46,122 50,130 C55,116 62,102 72,88 Z'],
+  ['sideDelts', 'M58,77 C51,80 46,88 44,100 C43,112 46,122 50,130 C50,116 51,102 53,92 C54,85 56,80 58,77 Z'],
+  ['rearDelts', 'M64,76 C61,76 59,76 58,77 C56,80 54,85 53,92 C51,102 50,116 50,130 C55,116 62,102 72,88 Z'],
   ['upperBack', 'M73,89 C66,96 63,106 65,116 C74,118 85,113 92,104 C90,98 84,92 78,89 Z'],
   ['upperBack', 'M65,118 C63,124 64,130 68,133 C76,128 85,121 92,108 Z'],
   ['lats',      'M65,132 C62,150 64,170 70,186 C77,196 88,201 98,202 L99,172 C96,154 94,134 93,112 C85,122 76,128 65,132 Z'],
@@ -926,7 +954,7 @@ const BACK = [
   ['calves',    'M68,378 C70,390 73,400 75,408 L87,408 C89,398 90,390 88,384 C82,390 74,386 68,378 Z'],
   [null,        'M72,410 C70,420 68,428 74,432 C82,434 92,432 94,426 C94,418 92,410 90,408 L76,408 Z']
 ];
-const BACK_D = ['M100,70 C92,74 82,76 70,77','M100,112 C96,102 94,96 91,92','M58,82 C54,94 51,108 49,124','M70,98 C78,102 86,104 90,104',
+const BACK_D = ['M100,70 C92,74 82,76 70,77','M100,112 C96,102 94,96 91,92','M70,98 C78,102 86,104 90,104',
   'M70,144 C80,152 90,162 98,170','M70,162 C80,174 90,184 98,192','M52,116 C51,132 51,146 52,160',
   'M96,150 L96,204','M46,176 C42,196 38,214 35,230','M72,224 C80,234 90,240 99,242','M70,262 L72,312','M86,266 L87,314','M74,338 L76,374','M86,342 L88,376'];
 let bodyN=0;
