@@ -756,7 +756,7 @@ function seedState(){
     carry:{ freq:3.2, workouts:249, volume:7400000-102426, minutes:14*1440+52-186, xp:96*400+300-workouts.reduce((a,w)=>a+100+2*w.exercises.reduce((n,e)=>n+e.sets.length,0),0) },
     active:null, habits:{}, weights:{}, food:{}, recentFoods:[],
     nutrition:{ cal:3580, p:147, f:99, c:525, lastCheckin:null, log:[] },
-    customEx:{}, exNotes:{}, restDays:[],
+    customEx:{}, exNotes:{}, restDays:[], plans:[],
     habitDefs:[
       {id:'reading', name:'Reading', icon:'📖', type:'count', goal:20, unit:'min', step:5},
       {id:'water', name:'Water', icon:'💧', type:'count', goal:8, unit:'glasses', step:1},
@@ -1071,7 +1071,7 @@ function render(){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   const v=$('#view'); clearFloating();
   if(tab==='profile') renderProfile(v);
-  else if(tab==='workout') sub?.track ? renderTracker(v) : S.active && !sub ? renderLogger(v) : sub?.detail ? renderDetail(v, sub.detail) : renderWorkout(v);
+  else if(tab==='workout') sub?.plan ? renderPlanner(v, sub.plan) : sub?.track ? renderTracker(v) : S.active && !sub ? renderLogger(v) : sub?.detail ? renderDetail(v, sub.detail) : renderWorkout(v);
   else if(tab==='nutrition') renderNutrition(v);
   else if(tab==='habits') renderHabits(v);
   else if(tab==='stats') renderStats(v);
@@ -1166,6 +1166,7 @@ function renderProfile(v){
   $$('#pw [data-wk]').forEach(b=>b.style.visibility='hidden');
   $('#openHab').onclick=()=>go('habits');
   $('#gpsStart').onclick=()=>S.track?go('workout',{track:true}):gpsTypeSheet();
+  $('#planRoutes').onclick=routesSheet;
   $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
   $$('[data-sc]').forEach(el=>el.onclick=()=>wxSheet(+el.dataset.sc));
   if($('#scOn')) $('#scOn').onclick=()=>loadWx(true,true);
@@ -2138,14 +2139,17 @@ function gpsTypeSheet(){
   sheet(`<h2>Track with GPS</h2><div class="sub small" style="margin-bottom:12px">Keep Coach open while you go — iPhone pauses GPS for web apps when the screen locks or you switch apps. The screen will stay on while tracking.</div>
     <div class="tiles">${(()=>{ const c=S.wx&&Date.now()-S.wx.t<3*3600e3?sportcast():null;
       return Object.entries(GPS_TYPES).map(([k,v])=>{ const r=c&&c.sports.find(x=>x.sp.gps===(k==='Hike'?'Walk':k));
-        return `<button data-gt="${k}" style="border-radius:16px;padding:14px 0;font-size:18px;font-weight:650">${v.icon} ${k}${r?`<div style="font-size:12px;font-weight:600;margin-top:4px;color:${r.now.col}">Sportcast: ${r.now.lab}</div>`:''}</button>`; }).join(''); })()}</div>`, m=>{
+        return `<button data-gt="${k}" style="border-radius:16px;padding:14px 0;font-size:18px;font-weight:650">${v.icon} ${k}${r?`<div style="font-size:12px;font-weight:600;margin-top:4px;color:${r.now.col}">Sportcast: ${r.now.lab}</div>`:''}</button>`; }).join(''); })()}</div>
+    <button class="block" id="gtPlans" style="margin-top:10px">🗺 Follow a planned route (WBGT along the way)</button>`, m=>{
     m.querySelectorAll('[data-gt]').forEach(b=>b.onclick=()=>{ m.remove(); startTrack(b.dataset.gt); });
+    m.querySelector('#gtPlans').onclick=()=>{ m.remove(); routesSheet(); };
   });
 }
-function startTrack(type){
+function startTrack(type,planId){
   if(!('geolocation' in navigator)){ alert('This browser has no GPS access.'); return; }
   if(S.track){ go('workout',{track:true}); return; }
-  S.track={type, start:Date.now(), points:[], dist:0, gain:0, splits:[], paused:false, pausedMs:0, pauseAt:null};
+  S.track={type, planId:planId||null, start:Date.now(), points:[], dist:0, gain:0, splits:[], paused:false, pausedMs:0, pauseAt:null};
+  PR.idx=0; PR.lastFlags=null; PR.lastAlert=0; PR.map=null;
   save(); attachTrack(); go('workout',{track:true});
 }
 function attachTrack(){
@@ -2199,7 +2203,9 @@ function renderTracker(v){
         <div class="tile"><div class="lbl">Avg pace</div><div class="val" id="tkAvg">–:––</div><div class="sub small">/mi</div></div>
         <div class="tile"><div class="lbl">Now</div><div class="val" id="tkNow">–:––</div><div class="sub small">/mi</div></div></div>
       <div class="row between" style="margin-top:12px"><span class="sub small" id="tkCal">0 cal (est.)</span><span class="sub small" id="tkGain"></span></div></div>
-    <div class="card" style="padding:10px"><div id="tkMap"></div></div>
+    ${T.planId?`<div class="card" style="padding:10px"><div class="row between" style="margin:0 4px 8px"><b>${esc((S.plans.find(x=>x.id===T.planId)||{}).name||'Planned route')}</b><span class="sub small">WBGT ahead (ACSM)</span></div>
+      <div id="tkLmap" class="nodrag" style="height:280px;border-radius:12px;overflow:hidden;background:var(--card2)"></div><div id="tkAhead" style="margin:10px 4px 2px"><span class="sub small">Waiting for GPS…</span></div></div>`
+      :`<div class="card" style="padding:10px"><div id="tkMap"></div></div>`}
     <div class="card" id="tkSplitsCard" style="display:none"><h2 style="margin-bottom:6px">Splits</h2><div id="tkSplits"></div></div>
     <div class="row" style="margin-bottom:10px"><button class="grow block" id="tkPause">${T.paused?'▶ Resume':'⏸ Pause'}</button><button class="grow block btn-green" id="tkFinish">Finish</button></div>
     <button class="block btn-ghost red" id="tkDiscard">Discard</button>
@@ -2208,7 +2214,7 @@ function renderTracker(v){
   $('#tkPause').onclick=()=>{ if(T.paused){ T.pausedMs+=Date.now()-T.pauseAt; T.paused=false; T.pauseAt=null; } else { T.paused=true; T.pauseAt=Date.now(); } save(); render(); };
   $('#tkFinish').onclick=finishTrack;
   $('#tkDiscard').onclick=()=>{ if(confirm('Discard this tracked activity?')){ detachTrack(); S.track=null; save(); go('workout'); } };
-  attachTrack(); paintTracker();
+  attachTrack(); paintTracker(); if(T.planId) initPlanTrackMap();
 }
 function paintTracker(){
   const T=S.track; if(!T) return;
@@ -2221,7 +2227,7 @@ function paintTracker(){
   $('#tkCal').textContent=`${liveCal(T)} cal (est.)`; { const cf=climbFt(T.points); $('#tkGain').textContent=cf>3?`↗ ${cf} ft climb`:''; }
   const g=$('#tkGps'); g.textContent=TRK.err==='denied'?'Location blocked':TRK.acc==null?'Finding GPS…':TRK.acc<=15?`GPS strong ±${Math.round(TRK.acc)} m`:TRK.acc<=40?`GPS ok ±${Math.round(TRK.acc)} m`:`GPS weak ±${Math.round(TRK.acc)} m`;
   g.style.color=TRK.err==='denied'||(TRK.acc||99)>40?'var(--yellow)':'var(--green)';
-  $('#tkMap').innerHTML=routeSVG(T.points,{h:200});
+  if(T.planId) updatePlanRun(); else $('#tkMap').innerHTML=routeSVG(T.points,{h:200});
   if(T.splits.length){ $('#tkSplitsCard').style.display=''; $('#tkSplits').innerHTML=T.splits.map((s,i)=>`<div class="row between li"><span>Mile ${i+1}</span><b>${mmss(s)}</b></div>`).join(''); }
   if(TRK.err==='denied' && !$('#tkDenied')) $('#tkMap').insertAdjacentHTML('afterend',`<div id="tkDenied" class="sub small" style="padding:10px">Allow location: iPhone Settings → Privacy & Security → Location Services → Safari Websites → "While Using the App", then reopen Coach.</div>`);
 }
@@ -2232,7 +2238,7 @@ function finishTrack(){
   detachTrack();
   const min=Math.max(0.1,Math.round(mov/6)/10), est=cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0);
   const c={id:uid(), date:dkey(T.start), type:T.type, min, dist:+mi.toFixed(2), cal:est.cal, est:true, gps:true, startAt:T.start,
-    splits:T.splits, gain:climbFt(T.points), route:downsample(T.points)};
+    splits:T.splits, plan:T.planId||undefined, gain:climbFt(T.points), route:downsample(T.points)};
   S.cardio.push(c); S.track=null; save(); selDay=c.date; go('profile'); activitySheet(c.id);
 }
 /* ---------- tracked-activity details (map + stats) ---------- */
@@ -2274,7 +2280,7 @@ function activitySheet(id){
 function runsCard(){
   const list=[...S.cardio].filter(c=>c.dist||c.gps).sort((a,b)=>(b.startAt||+parseKey(b.date))-(a.startAt||+parseKey(a.date)));
   const last=list[0], wk=list.filter(c=>parseKey(c.date)>=sunday(new Date())), wkMi=wk.reduce((a,c)=>a+(c.dist||0),0);
-  return `<div class="card"><div class="row between"><h2>Runs & walks</h2><button class="btn-green" id="gpsStart" style="font-size:15px;padding:8px 14px">📍 Start</button></div>
+  return `<div class="card"><div class="row between"><h2>Runs & walks</h2><div class="row" style="gap:6px"><button id="planRoutes" style="font-size:15px;padding:8px 12px">🗺 Routes</button><button class="btn-green" id="gpsStart" style="font-size:15px;padding:8px 14px">📍 Start</button></div></div>
     ${last?`<div class="tap" data-act="${last.id}" style="margin-top:12px;display:flex;gap:12px;align-items:center">
         <div style="width:92px;height:72px;border-radius:12px;background:var(--card2);flex-shrink:0;overflow:hidden">${last.route&&last.route.length>1?routeSVG(last.route,{w:92,h:72,stroke:3,dots:false}):'<div style="font-size:30px;text-align:center;line-height:72px">'+((GPS_TYPES[last.type]||{icon:'🏁'}).icon)+'</div>'}</div>
         <div class="grow" style="min-width:0"><div style="font-weight:650">${esc(last.type)} · ${new Date(last.startAt||parseKey(last.date)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>
@@ -2568,6 +2574,248 @@ const QUOTES=[
 let quoteIdx=Math.floor(Date.now()/864e5)*7, quoteIv=null;
 function startQuotes(){ clearInterval(quoteIv); quoteIv=setInterval(()=>{ const el=$('#quoteTxt'); if(!el){ clearInterval(quoteIv); return; }
   el.style.opacity=0; setTimeout(()=>{ quoteIdx++; el.textContent=QUOTES[quoteIdx%QUOTES.length]; el.style.opacity=1; },450); },9000); }
+
+/* =====================================================================
+   ROUTE PLANNER — map a run, forecast WBGT along it at your pace, follow it live
+   ===================================================================== */
+/* ACSM WBGT guidance for continuous activity & competition (Armstrong et al., ACSM Position Stand 2007):
+   < 50°F white (low heat risk; hypothermia possible) · 50–65 green (low) · 65–72 yellow (moderate) ·
+   72–78 orange (high) · 78–82 red (very high) · ≥ 82 black (extreme — cancel or postpone).
+   Colors blend continuously between band centres so the route shades smoothly. */
+const ACSM_BANDS=[
+  {max:50, key:'white', name:'White', risk:'Low heat risk — cold & hypothermia possible if wet', advice:'Dress for the cold; heat is not a concern.'},
+  {max:65, key:'green', name:'Green', risk:'Low risk', advice:'Normal racing and training; drink to thirst.'},
+  {max:72, key:'yellow', name:'Yellow', risk:'Moderate risk', advice:'Watch for heat stress; drink regularly and ease the pace on climbs.'},
+  {max:78, key:'orange', name:'Orange', risk:'High risk', advice:'Slow down 30–60 s/mi, take water at every stop, pour water on your head.'},
+  {max:82, key:'red', name:'Red', risk:'Very high risk', advice:'Only easy running — heat-acclimatized and fit runners only; stop at any warning sign.'},
+  {max:999, key:'black', name:'Black', risk:'Extreme risk', advice:'Cancel or postpone. Walk if you must be out, and get to shade and fluids.'}];
+const ACSM_STOPS=[[40,'#8fc2ff'],[47,'#e8eef6'],[57,'#34c84a'],[63,'#7ed23b'],[68,'#f3cf1a'],[75,'#ff8a1f'],[80,'#ee3b36'],[83,'#8b1020'],[87,'#111111']];
+function acsmBand(f){ return ACSM_BANDS.find(b=>f<b.max); }
+function acsmColor(f){ const S_=ACSM_STOPS; if(f<=S_[0][0]) return S_[0][1]; if(f>=S_[S_.length-1][0]) return S_[S_.length-1][1];
+  for(let i=1;i<S_.length;i++) if(f<=S_[i][0]){ const [a,ca]=S_[i-1],[b,cb]=S_[i], t=(f-a)/(b-a), h=x=>parseInt(x,16);
+    const mix=(k)=>Math.round(h(ca.slice(k,k+2))+(h(cb.slice(k,k+2))-h(ca.slice(k,k+2)))*t).toString(16).padStart(2,'0'); return '#'+mix(1)+mix(3)+mix(5); } }
+const bandIdx=f=>ACSM_BANDS.indexOf(acsmBand(f));
+
+const cumDist=pts=>{ const c=[0]; for(let i=1;i<pts.length;i++) c.push(c[i-1]+hav(pts[i-1],pts[i])); return c; };
+function resample(pts,step=MI/10){ // a sample every 0.1 mi, plus the finish
+  if(pts.length<2) return []; const cd=cumDist(pts), tot=cd[cd.length-1], out=[]; let j=1;
+  for(let d=0; d<tot; d+=step){ while(j<cd.length-1&&cd[j]<d) j++; const f=(d-cd[j-1])/((cd[j]-cd[j-1])||1);
+    out.push({lat:pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f, lon:pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f, d}); }
+  out.push({lat:pts[pts.length-1][0], lon:pts[pts.length-1][1], d:tot}); return out; }
+const planDistMi=p=>p.pts.length>1?cumDist(p.pts).pop()/MI:0;
+
+/* NWS forecasts along the route: one per forecast grid the route crosses (sampled every ~2 km) */
+const gridCache={};
+async function routeForecast(plan,force){
+  if(plan.fc&&!force&&Date.now()-plan.fc.t<45*60e3) return plan.fc;
+  const sm=resample(plan.pts,2000), H={headers:{Accept:'application/geo+json'}};
+  const pool=async(items,fn,n=6)=>{ const out=new Array(items.length); let i=0; await Promise.all([...Array(Math.min(n,items.length))].map(async()=>{ while(i<items.length){ const k=i++; out[k]=await fn(items[k]); } })); return out; };
+  // 1) which NWS forecast grid each sample falls in (cached), 2) one hourly forecast per distinct grid
+  const urls=await pool(sm, async p=>{ const k=p.lat.toFixed(3)+','+p.lon.toFixed(3); if(gridCache[k]) return gridCache[k];
+    const pt=await (await fetch(`https://api.weather.gov/points/${k}`,H)).json(); if(!pt.properties) throw new Error('outside NWS coverage');
+    return gridCache[k]=pt.properties.forecastHourly; });
+  const uniq=[...new Set(urls)];
+  const fcs=await pool(uniq, async u=>(await (await fetch(u,H)).json()).properties?.periods||[]);
+  const grids=uniq.map((u,i)=>{ const p=sm[urls.indexOf(u)]; return {lat:p.lat, lon:p.lon, hourly:fcs[i].filter(x=>new Date(x.endTime)>new Date()).slice(0,72).map(nwsHour)}; });
+  plan.fc={t:Date.now(), grids}; save(); return plan.fc;
+}
+function hourAt(hourly,t){ // linear blend between the two hourly periods around time t
+  let i=hourly.findIndex(h=>new Date(h.time)>t); if(i<=0) i=i<0?hourly.length-1:1; const a=hourly[i-1], b=hourly[i]||a;
+  const f=Math.max(0,Math.min(1,(t-new Date(a.time))/((new Date(b.time)-new Date(a.time))||1))), L=(x,y)=>x==null?y:y==null?x:x+(y-x)*f;
+  const near=f<0.5?a:b;
+  return {...near, time:new Date(t).toISOString(), temp:L(a.temp,b.temp), dew:L(a.dew,b.dew), rh:L(a.rh,b.rh), wind:`${Math.round(L(windMph(a.wind),windMph(b.wind)))} mph`, pop:Math.round(L(a.pop,b.pop))};
+}
+function fcCovers(fc,t){ return fc.grids.length&&fc.grids.every(g=>g.hourly.length&&new Date(g.hourly[g.hourly.length-1].time).getTime()+36e5>=t&&new Date(g.hourly[0].time).getTime()<=t+36e5); }
+/* WBGT at every 0.1 mi for a start time and pace (sec/mi). fromD/fromT let a live run project from where you are now. */
+function projectRoute(plan,startMs,pace,fromD=0,fromT=startMs){
+  const fc=plan.fc, ps=personalShift(); if(!fc||!fc.grids.length) return null;
+  return resample(plan.pts).filter(s=>s.d>=fromD-1).map(s=>{ const t=fromT+(s.d-fromD)/MI*pace*1000;
+    let g=fc.grids[0], best=1e12; for(const x of fc.grids){ const d=hav([x.lat,x.lon],[s.lat,s.lon]); if(d<best){ best=d; g=x; } }
+    const h=hourAt(g.hourly,t), wb=wbgtHour(h,s.lat,s.lon).wbgt;
+    return {...s, t, h, wbgt:wb, eff:wb-ps.heat}; });
+}
+function planSummary(proj){
+  const bands=ACSM_BANDS.map(()=>0), step=proj.length>1?(proj[1].t-proj[0].t)/60000:0;
+  proj.forEach(p=>bands[bandIdx(p.wbgt)]+=step);
+  const mx=proj.reduce((a,p)=>p.wbgt>a.wbgt?p:a,proj[0]);
+  return {bands, mx, start:proj[0], end:proj[proj.length-1]};
+}
+function bestStart(plan,pace){ // start time (30-min steps, daylight preferred) with the lowest peak WBGT — only used when heat is the issue
+  const fc=plan.fc; if(!fc) return null; const dur=planDistMi(plan)*pace*1000; let best=null;
+  const t0=Math.ceil(Date.now()/18e5)*18e5, mid=plan.pts[Math.floor(plan.pts.length/2)];
+  for(let t=t0; t<t0+72*36e5; t+=18e5){ if(!fcCovers(fc,t)||!fcCovers(fc,t+dur)) continue;
+    const pr=projectRoute(plan,t,pace); if(!pr) continue; const mx=Math.max(...pr.map(p=>p.wbgt));
+    const dark=pr.filter((p,i)=>i%10===0&&solarElev(p.t,p.lat,p.lon)<-6).length/Math.ceil(pr.length/10);
+    const score=Math.max(mx,58)+dark*6; if(!best||score<best.score) best={t,mx,score,dark}; }
+  return best;
+}
+const fmtClock=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const fmtDay=t=>new Date(t).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
+const defaultPace=()=>{ const r=S.cardio.filter(c=>c.type==='Run'&&c.dist>0.5).slice(-5); return r.length?Math.round(r.reduce((a,c)=>a+c.min*60/c.dist,0)/r.length):600; };
+const paceStr=s=>`${Math.floor(s/60)}:${z2(Math.round(s%60))}`, parsePace=x=>{ const m=String(x).match(/^(\d+):(\d{1,2})$/); return m?+m[1]*60+ +m[2]:null; };
+const localDT=t=>{ const d=new Date(t); return `${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())}T${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+
+function routesSheet(){
+  sheet(`<h2>Planned routes</h2><div class="sub small" style="margin:-4px 0 12px">Map a route, set your start time and pace, and see the WBGT you'll meet at every mile.</div>
+    ${S.plans.length?S.plans.slice().reverse().map(p=>`<div class="li tap row between" data-pl="${p.id}"><div><b>${esc(p.name)}</b><div class="sub small">${planDistMi(p).toFixed(2)} mi · ${esc(p.type||'Run')}${p.start?' · '+fmtDay(p.start)+' '+fmtClock(p.start):''}</div></div><span class="muted">›</span></div>`).join(''):'<div class="empty">No routes yet.</div>'}
+    <button class="block btn-green" id="plNew" style="margin-top:12px">＋ New route</button>`, m=>{
+    m.querySelectorAll('[data-pl]').forEach(el=>el.onclick=()=>{ m.remove(); go('workout',{plan:el.dataset.pl}); });
+    m.querySelector('#plNew').onclick=()=>{ const t=new Date(Date.now()+36e5); t.setMinutes(0,0,0);
+      const p={id:'pl_'+uid(), name:'New route', type:'Run', pts:[], snap:true, start:t.getTime(), pace:defaultPace(), created:Date.now(), color:'actual'};
+      S.plans.push(p); save(); m.remove(); go('workout',{plan:p.id}); };
+  });
+}
+async function snapLeg(a,b,type){ // follow paths/roads with the public OSRM servers (falls back to a straight line)
+  const prof=type==='Bike'?'routed-bike':'routed-foot';
+  try{ const r=await fetch(`https://routing.openstreetmap.de/${prof}/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`);
+    const j=await r.json(); const c=j.routes?.[0]?.geometry?.coordinates; if(c&&c.length>1) return c.map(([x,y])=>[+y.toFixed(6),+x.toFixed(6)]); }catch(e){}
+  return [a,b];
+}
+let PL={map:null, layers:null, proj:null};
+function renderPlanner(v,id){
+  const p=S.plans.find(x=>x.id===id); if(!p){ go('workout'); return; }
+  const mi=planDistMi(p), dur=mi*p.pace;
+  v.innerHTML=`<div class="row between" style="margin:6px 0 10px"><button class="round" id="plBack">${ICON.back}</button>
+      <div class="row" style="gap:6px"><button class="chip" id="plUndo">↶ Undo</button><button class="chip" id="plGpx">Import GPX</button><button class="chip" id="plDel" style="color:var(--red)">Delete</button></div></div>
+    <input id="plName" value="${esc(p.name)}" style="font-size:22px;font-weight:700;background:transparent;border:0;padding:0 2px;margin-bottom:6px">
+    <div class="sub small" id="plInfo" style="margin-bottom:8px">${mi?`${mi.toFixed(2)} mi · about ${dur>=3600?Math.floor(dur/3600)+'h ':''}${Math.round(dur%3600/60)}m at ${paceStr(p.pace)}/mi`:'Tap the map to add points along your route.'}</div>
+    <div id="plMap" class="nodrag" style="height:52vh;min-height:300px;border-radius:16px;overflow:hidden;background:var(--card2)"><div class="empty" style="padding-top:120px">Loading map…</div></div>
+    <div class="row" style="margin:8px 0 2px;gap:8px;flex-wrap:wrap"><label class="row small" style="gap:6px"><input type="checkbox" id="plSnap" style="width:auto" ${p.snap?'checked':''}> Follow roads & paths</label>
+      <span class="grow"></span><div id="plLegend" class="row" style="gap:3px"></div></div>
+    <input type="file" id="plFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none">
+    <div class="card" style="margin-top:10px"><div class="row"><label class="f grow"><span>Start</span><input type="datetime-local" id="plStart" value="${localDT(p.start)}"></label>
+      <label class="f" style="width:110px"><span>Pace /mi</span><input id="plPace" value="${paceStr(p.pace)}" inputmode="numeric"></label></div>
+      <div class="row"><label class="f grow"><span>Activity</span><select id="plType">${['Run','Walk','Hike','Bike'].map(t=>`<option ${t===(p.type||'Run')?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="f grow"><span>Color route by</span><select id="plColor"><option value="actual" ${p.color!=='me'?'selected':''}>WBGT (ACSM)</option><option value="me" ${p.color==='me'?'selected':''}>WBGT adjusted for me</option></select></label></div>
+      <button class="block btn-green" id="plFc" ${p.pts.length<2?'disabled style="opacity:.5"':''}>🌡️ Forecast conditions along route</button></div>
+    <div id="plOut"></div>
+    ${p.pts.length>1?`<button class="block" id="plGo" style="margin:4px 0 10px">${GPS_TYPES[p.type||'Run'].icon} Start this ${(p.type||'Run').toLowerCase()} now with GPS</button>`:''}
+    <div style="height:40px"></div>`;
+  const savePl=()=>{ save(); };
+  $('#plBack').onclick=()=>{ PL.map=null; go('profile'); };
+  $('#plName').onchange=e=>{ p.name=e.target.value.trim()||'Route'; savePl(); };
+  $('#plSnap').onchange=e=>{ p.snap=e.target.checked; savePl(); };
+  $('#plUndo').onclick=()=>{ if(p.legs&&p.legs.length){ const n=p.legs.pop(); p.pts.splice(p.pts.length-n,n); } else p.pts.pop(); if(p.pts.length===1&&p.legs) p.legs=[]; p.fc=null; savePl(); render(); };
+  $('#plDel').onclick=()=>{ if(confirm(`Delete "${p.name}"?`)){ S.plans=S.plans.filter(x=>x.id!==p.id); save(); PL.map=null; go('profile'); } };
+  $('#plGpx').onclick=()=>$('#plFile').click();
+  $('#plFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const x=new DOMParser().parseFromString(await f.text(),'application/xml');
+    let pts=[...x.querySelectorAll('trkpt,rtept')].map(n=>[+(+n.getAttribute('lat')).toFixed(6),+(+n.getAttribute('lon')).toFixed(6)]).filter(q=>isFinite(q[0])&&isFinite(q[1]));
+    if(pts.length<2){ alert('No track points found in that GPX file.'); return; }
+    if(pts.length>2500){ const k=pts.length/2500; pts=[...Array(2500)].map((_,i)=>pts[Math.floor(i*k)]).concat([pts[pts.length-1]]); }
+    p.pts=pts; p.legs=[]; p.fc=null; const nm=x.querySelector('trk>name,rte>name,metadata>name'); if(nm&&p.name==='New route') p.name=nm.textContent.trim().slice(0,60);
+    savePl(); render(); toast(`Imported ${planDistMi(p).toFixed(2)} mi`); };
+  $('#plStart').onchange=e=>{ const t=new Date(e.target.value).getTime(); if(t) { p.start=t; savePl(); if(p.fc) showPlan(p); } };
+  $('#plPace').onchange=e=>{ const s=parsePace(e.target.value); if(s&&s>=180&&s<=2400){ p.pace=s; savePl(); render(); } else e.target.value=paceStr(p.pace); };
+  $('#plType').onchange=e=>{ p.type=e.target.value; savePl(); render(); };
+  $('#plColor').onchange=e=>{ p.color=e.target.value; savePl(); if(p.fc) showPlan(p); };
+  $('#plFc').onclick=async()=>{ const b=$('#plFc'); b.textContent='Getting NWS forecasts along the route…';
+    try{ await routeForecast(p,true); showPlan(p); }catch(err){ toast(err.message==='outside NWS coverage'?'NWS only covers the U.S.':'Couldn\'t load the forecast'); } b.textContent='🌡️ Refresh forecast along route'; };
+  if($('#plGo')) $('#plGo').onclick=()=>{ PL.map=null; startTrack(p.type||'Run', p.id); };
+  drawLegend();
+  loadLeaflet().then(ok=>{ const el=$('#plMap'); if(!el) return; if(!ok){ el.innerHTML='<div class="empty">Map needs internet.</div>'; return; }
+    el.innerHTML=''; const map=L.map(el,{zoomControl:true}); PL.map=map; PL.layers=L.layerGroup().addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    if(p.pts.length>1) map.fitBounds(L.latLngBounds(p.pts),{padding:[24,24]});
+    else if(p.pts.length) map.setView(p.pts[0],15);
+    else if(S.wxLoc) map.setView([S.wxLoc.lat,S.wxLoc.lon],13); else map.setView([39.5,-98.35],4);
+    map.on('click', async e=>{ const q=[+e.latlng.lat.toFixed(6),+e.latlng.lng.toFixed(6)];
+      if(!p.pts.length){ p.pts.push(q); p.legs=[]; }
+      else { const leg=p.snap?await snapLeg(p.pts[p.pts.length-1],q,p.type):[p.pts[p.pts.length-1],q]; const add=leg.slice(1); p.pts.push(...add); (p.legs=p.legs||[]).push(add.length); }
+      p.fc=null; savePl(); drawPlan(p); const s=$('#plInfo'); if(s) s.textContent=`${planDistMi(p).toFixed(2)} mi · tap to keep adding`;
+      const fcb=$('#plFc'); if(fcb&&p.pts.length>1){ fcb.disabled=false; fcb.style.opacity=1; } });
+    drawPlan(p); if(p.fc) showPlan(p);
+  });
+}
+function drawLegend(){ const el=$('#plLegend'); if(el) el.innerHTML=ACSM_BANDS.map(b=>`<span title="${b.name}: ${b.risk}" style="width:18px;height:10px;border-radius:3px;background:${acsmColor(b.max===50?45:b.max===999?85:b.max-3)}"></span>`).join('')+'<span class="sub" style="font-size:11px;margin-left:4px">ACSM</span>'; }
+function drawPlan(p,proj){
+  if(!PL.map) return; PL.layers.clearLayers();
+  if(proj&&proj.length>1){
+    L.polyline(proj.map(q=>[q.lat,q.lon]),{color:'#ffffff',weight:10,opacity:.95}).addTo(PL.layers);
+    for(let i=1;i<proj.length;i++){ const v=p.color==='me'?proj[i].eff:proj[i].wbgt;
+      L.polyline([[proj[i-1].lat,proj[i-1].lon],[proj[i].lat,proj[i].lon]],{color:acsmColor(v),weight:6,opacity:1}).addTo(PL.layers); }
+    proj.filter((s,i)=>i&&Math.abs(s.d/MI-Math.round(s.d/MI))<0.051&&Math.round(s.d/MI)>0).forEach(s=>{ const m=Math.round(s.d/MI);
+      L.marker([s.lat,s.lon],{icon:L.divIcon({className:'',html:`<div style="background:#fff;color:#000;border-radius:8px;padding:0 4px;font:700 10px system-ui;border:1px solid #0003">${m}</div>`,iconSize:[18,14]})})
+        .bindTooltip(`Mile ${m} · ${fmtClock(s.t)} · WBGT ${Math.round(s.wbgt)}° (${acsmBand(s.wbgt).name})`).addTo(PL.layers); });
+  } else if(p.pts.length>1) L.polyline(p.pts,{color:'#3b9eff',weight:5}).addTo(PL.layers);
+  if(p.pts.length){ L.circleMarker(p.pts[0],{radius:7,color:'#fff',weight:2,fillColor:'#34c84a',fillOpacity:1}).bindTooltip('Start').addTo(PL.layers);
+    if(p.pts.length>1) L.circleMarker(p.pts[p.pts.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ee3b36',fillOpacity:1}).bindTooltip('Finish').addTo(PL.layers); }
+}
+function showPlan(p){
+  const out=$('#plOut'); if(!out) return;
+  if(!fcCovers(p.fc,p.start)||!fcCovers(p.fc,p.start+planDistMi(p)*p.pace*1000)){
+    out.innerHTML='<div class="card"><b>Outside the forecast</b><div class="sub small" style="margin-top:4px">NWS hourly forecasts reach about 3 days ahead. Pick a start time within that window.</div></div>'; drawPlan(p); return; }
+  const proj=projectRoute(p,p.start,p.pace); PL.proj=proj; drawPlan(p,proj);
+  const sm=planSummary(proj), mxB=acsmBand(sm.mx.wbgt), best=bestStart(p,p.pace), ps=personalShift(), val=x=>p.color==='me'?x.eff:x.wbgt;
+  const W=340,H=150,T=14,B=22, lo=Math.floor(Math.min(...proj.map(val))-3), hi=Math.ceil(Math.max(...proj.map(val))+3), tot=proj[proj.length-1].d;
+  const X=d=>6+d/tot*(W-12), Y=v=>T+(1-(v-lo)/((hi-lo)||1))*(H-T-B), bw=Math.max(1.2,(W-12)/proj.length);
+  const bars=proj.map(s=>`<rect x="${X(s.d).toFixed(1)}" y="${Y(val(s)).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-B-Y(val(s))).toFixed(1)}" fill="${acsmColor(val(s))}"/>`).join('');
+  const guides=[50,65,72,78,82].filter(g=>g>lo&&g<hi).map(g=>`<line x1="6" x2="${W-6}" y1="${Y(g)}" y2="${Y(g)}" stroke="#fff" stroke-opacity=".25" stroke-dasharray="3 3"/><text x="${W-8}" y="${Y(g)-2}" text-anchor="end" font-size="9" fill="var(--muted)">${g}°</text>`).join('');
+  const ticks=[...Array(Math.floor(tot/MI)+1)].map((_,m)=>m%(tot/MI>15?5:tot/MI>6?2:1)===0?`<text x="${X(m*MI)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--muted)">${m}</text>`:'').join('');
+  const miles=proj.filter((s,i)=>i===proj.length-1||(i&&Math.abs(s.d/MI-Math.round(s.d/MI))<0.051));
+  out.innerHTML=`<div class="card"><div class="row between"><b>Conditions along the route</b><span class="chip" style="background:${acsmColor(sm.mx.wbgt)}33;color:var(--ink);box-shadow:inset 0 0 0 1.5px ${acsmColor(sm.mx.wbgt)}">peak ${Math.round(sm.mx.wbgt)}° · ${mxB.name}</span></div>
+      <div class="sub small" style="margin:6px 0 4px">Start ${fmtDay(p.start)} ${fmtClock(p.start)} → finish ≈ ${fmtClock(sm.end.t)}. WBGT ${Math.round(sm.start.wbgt)}° at the start, ${Math.round(sm.end.wbgt)}° at the finish; hottest ${Math.round(sm.mx.wbgt)}° near mile ${(sm.mx.d/MI).toFixed(1)} (${fmtClock(sm.mx.t)}).</div>
+      <div class="coachline" style="margin:8px 0"><span class="ic">🌡️</span><span><b>${mxB.name} flag — ${mxB.risk}.</b> ${mxB.advice}${ps.heat?` For your body it feels about ${Math.abs(ps.heat)}° ${ps.heat<0?'hotter':'cooler'}.`:''}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${bars}${guides}${ticks}</svg>
+      <div class="sub" style="font-size:11px;text-align:center">miles → · WBGT ${p.color==='me'?'adjusted for you':'(ACSM scale)'}</div>
+      <div class="row" style="gap:4px;margin-top:10px;flex-wrap:wrap">${ACSM_BANDS.map((b,i)=>sm.bands[i]>0.5?`<span class="chip" style="font-size:12px;box-shadow:inset 0 0 0 1.5px ${acsmColor(b.max===50?45:b.max===999?85:b.max-3)}">${b.name} ${Math.round(sm.bands[i])} min</span>`:'').join('')}</div>
+      ${best&&sm.mx.wbgt>=65&&Math.abs(best.t-p.start)>=18e5&&best.mx<sm.mx.wbgt-1?`<div class="coachline" style="margin:10px 0 0;background:rgba(var(--green-rgb),.1)"><span class="ic">⏰</span><span>Lower-heat start in the forecast: <b>${fmtDay(best.t)} ${fmtClock(best.t)}</b> — peak WBGT ${Math.round(best.mx)}° (${acsmBand(best.mx).name}) instead of ${Math.round(sm.mx.wbgt)}°${best.dark>0.2?' — partly in the dark, so plan for lights':''}. <a href="#" id="plUseBest" style="color:var(--green)">Use it</a></span></div>`:''}</div>
+    <div class="card"><b>Mile by mile</b>${miles.map(s=>{ const b=acsmBand(s.wbgt); return `<div class="row" style="gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px">
+        <b style="width:46px">${s===proj[proj.length-1]?'Finish':'Mi '+Math.round(s.d/MI)}</b><span class="sub" style="width:62px">${fmtClock(s.t)}</span>
+        <span class="grow sub small">${wxEmoji(s.h.short,s.h.day)} ${Math.round(s.h.temp)}° · dew ${s.h.dew!=null?Math.round(s.h.dew)+'°':'—'} · ${s.h.wind}</span>
+        <span class="chip" style="font-size:12px;min-width:84px;justify-content:center;background:${acsmColor(s.wbgt)};color:${s.wbgt>=78||s.wbgt<50&&false?'#fff':'#111'};font-weight:700">${Math.round(s.wbgt)}° ${b.name}</span></div>`; }).join('')}
+      <div class="sub" style="font-size:11.5px;margin-top:8px">WBGT estimated in sun from NWS hourly forecasts for each part of the route, blended to the minute you'll reach it. Colors follow the ACSM scale for continuous activity: White &lt;50° · Green 50–65 · Yellow 65–72 · Orange 72–78 · Red 78–82 · Black ≥82°F.</div></div>`;
+  const ub=$('#plUseBest'); if(ub) ub.onclick=e=>{ e.preventDefault(); p.start=best.t; save(); render(); };
+}
+
+/* ---------- following a planned route live ---------- */
+const PR={map:null, layers:null, me:null, last:0, idx:0, lastFlags:null, lastAlert:0};
+function initPlanTrackMap(){
+  const T=S.track, p=S.plans.find(x=>x.id===T.planId); if(!p) return;
+  loadLeaflet().then(ok=>{ const el=$('#tkLmap'); if(!ok||!el) return; el.innerHTML='';
+    const map=L.map(el,{zoomControl:false,attributionControl:false}); PR.map=map; PR.layers=L.layerGroup().addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+    map.fitBounds(L.latLngBounds(p.pts),{padding:[20,20]}); PR.last=0; updatePlanRun(true); });
+}
+function planProgress(p,pos){ // distance along the route nearest to the runner (searching ahead of the last match)
+  const sm=resample(p.pts); let bi=PR.idx, bd=1e12;
+  for(let i=Math.max(0,PR.idx-20);i<Math.min(sm.length,PR.idx+400);i++){ const d=hav([sm[i].lat,sm[i].lon],pos); if(d<bd){ bd=d; bi=i; } }
+  if(bd>400) for(let i=0;i<sm.length;i++){ const d=hav([sm[i].lat,sm[i].lon],pos); if(d<bd){ bd=d; bi=i; } }
+  PR.idx=bi; return {d:sm[bi].d, off:bd};
+}
+function updatePlanRun(force){
+  const T=S.track; if(!T||!T.planId) return; const p=S.plans.find(x=>x.id===T.planId); if(!p) return;
+  if(!force&&Date.now()-PR.last<8000) return; PR.last=Date.now();
+  if(!p.fc||Date.now()-p.fc.t>60*60e3) routeForecast(p,true).catch(()=>{});
+  if(!p.fc) return;
+  const last=T.points[T.points.length-1], mov=trackMoving(T), mi=T.dist/MI;
+  const prog=last?planProgress(p,last):{d:0,off:0};
+  const pace=mi>0.3?mov/mi:p.pace;                       // your actual pace so far, else the plan pace
+  const proj=projectRoute(p,Date.now(),pace,prog.d,Date.now()); if(!proj||!proj.length) return;
+  const val=x=>p.color==='me'?x.eff:x.wbgt;
+  if(PR.map){ PR.layers.clearLayers();
+    const done=p.pts.slice(0, Math.max(2,Math.round(prog.d/(cumDist(p.pts).pop()||1)*p.pts.length)));
+    L.polyline(p.pts,{color:'#888',weight:5,opacity:.6}).addTo(PR.layers); L.polyline(done,{color:'#666',weight:5}).addTo(PR.layers);
+    L.polyline(proj.map(q=>[q.lat,q.lon]),{color:'#fff',weight:10}).addTo(PR.layers);
+    for(let i=1;i<proj.length;i++){ L.polyline([[proj[i-1].lat,proj[i-1].lon],[proj[i].lat,proj[i].lon]],{color:acsmColor(val(proj[i])),weight:6}).addTo(PR.layers); }
+    if(last){ L.circleMarker([last[0],last[1]],{radius:8,color:'#fff',weight:3,fillColor:'#3b9eff',fillOpacity:1}).addTo(PR.layers); if(force) PR.map.setView([last[0],last[1]],15); } }
+  const now=proj[0], ahead=proj.find(s=>s.d>=prog.d+MI)||proj[proj.length-1], nb=acsmBand(now.wbgt), ab=acsmBand(ahead.wbgt);
+  const nextChange=proj.find(s=>bandIdx(s.wbgt)!==bandIdx(now.wbgt));
+  const el=$('#tkAhead'); if(el) el.innerHTML=`<div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip" style="background:${acsmColor(now.wbgt)};color:${now.wbgt>=78?'#fff':'#111'};font-weight:700">Now ${Math.round(now.wbgt)}° ${nb.name}</span>
+      <span class="chip" style="box-shadow:inset 0 0 0 1.5px ${acsmColor(ahead.wbgt)}">Next mile ${Math.round(ahead.wbgt)}° ${ab.name}</span>
+      ${nextChange?`<span class="sub small">→ ${acsmBand(nextChange.wbgt).name} at mile ${(nextChange.d/MI).toFixed(1)} (~${Math.max(1,Math.round((nextChange.t-Date.now())/60000))} min)</span>`:''}</div>
+    <div class="sub small" style="margin-top:6px">Mile ${(prog.d/MI).toFixed(1)} of ${(proj[proj.length-1].d/MI).toFixed(1)} · projecting at ${paceStr(pace)}/mi · finish ≈ ${fmtClock(proj[proj.length-1].t)}${prog.off>150?' · <b style="color:var(--yellow)">off route</b>':''}</div>`;
+  // alerts when the flag where you are, or the flag you'll reach next, changes
+  const flags={now:bandIdx(now.wbgt), next:nextChange?bandIdx(nextChange.wbgt):null};
+  if(PR.lastFlags&&Date.now()-PR.lastAlert>3*60e3){
+    let msg=null;
+    if(flags.now!==PR.lastFlags.now) msg=[`${flags.now>PR.lastFlags.now?'🔺':'🔻'} Now in ${nb.name}: WBGT ${Math.round(now.wbgt)}°`, `${nb.risk}. ${nb.advice}`];
+    else if(flags.next!=null&&flags.next!==PR.lastFlags.next&&nextChange){ const k=acsmBand(nextChange.wbgt);
+      msg=[`${flags.next>flags.now?'🔺':'🔻'} ${k.name} ahead at mile ${(nextChange.d/MI).toFixed(1)}`, `WBGT ${Math.round(nextChange.wbgt)}° in about ${Math.max(1,Math.round((nextChange.t-Date.now())/60000))} min. ${k.advice}`]; }
+    if(msg){ PR.lastAlert=Date.now(); toast(msg[0]); navigator.vibrate&&navigator.vibrate([300,150,300]); beep(flags.now>PR.lastFlags.now||flags.next>flags.now?880:520,.25);
+      if(notifySupported()&&Notification.permission==='granted') notify(msg[0],msg[1],'coach-route'); }
+  }
+  PR.lastFlags=flags;
+}
 
 /* =====================================================================
    BOOT
