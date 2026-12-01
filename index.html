@@ -56,6 +56,7 @@ h3{font-size:13px;margin:0;font-weight:500;letter-spacing:.06em;text-transform:u
 .chip.on{background:var(--green);color:var(--green-ink);font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .chips::-webkit-scrollbar{display:none}
+.chips .chip{flex-shrink:0;white-space:nowrap}
 .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;margin-bottom:12px}
 .seg button{flex:1;background:transparent;color:var(--ink2);font-size:17px;padding:10px}
 .seg button.on{background:#fff;color:#000;font-weight:500}
@@ -2344,28 +2345,44 @@ const WBGT_CAT=[[80,'Low','#34c84a','Normal activity; hydrate as usual.'],[85,'M
   [999,'Extreme','#a970ff','Cancel or move strenuous outdoor activity indoors.']];
 const wbgtCat=f=>WBGT_CAT.find(c=>f<c[0]);
 function windChill(t,mph){ return t<=50&&mph>3 ? 35.74+0.6215*t-35.75*mph**0.16+0.4275*t*mph**0.16 : t; }
+/* Sportcast — every factor is scored separately so you can see what moved the rating.
+   heat: °F of WBGT tolerance added · cold: wind chill (°F) where it starts hurting · wind: mph limit
+   rain: rain-chance sensitivity · snow/fog: penalty for wintry or foggy wording · ride: extra self-made wind (cycling) · humid: dew-point sensitivity */
 const SPORTS=[
-  {k:'Running',icon:'🏃',heat:0,cold:15,wind:30,rain:0.6,gps:'Run'},
-  {k:'Cycling',icon:'🚴',heat:1,cold:30,wind:18,rain:1.1,gps:'Bike',ride:15},
-  {k:'Walking / hiking',icon:'🥾',heat:3,cold:10,wind:30,rain:0.8,gps:'Walk'},
-  {k:'Field sports',icon:'⚽',heat:0,cold:25,wind:25,rain:0.8},
-  {k:'Tennis / pickleball',icon:'🎾',heat:1,cold:45,wind:15,rain:1.3},
-  {k:'Golf',icon:'⛳',heat:3,cold:42,wind:20,rain:1.0}
+  {k:'Running',icon:'🏃',heat:0,cold:15,wind:28,rain:0.6,snow:25,fog:5,humid:1.5,gps:'Run'},
+  {k:'Cycling',icon:'🚴',heat:1,cold:30,wind:18,rain:1.1,snow:45,fog:20,humid:1.0,gps:'Bike',ride:15},
+  {k:'Walking / hiking',icon:'🥾',heat:3,cold:10,wind:30,rain:0.8,snow:20,fog:5,humid:0.6,gps:'Walk'},
+  {k:'Field sports',icon:'⚽',heat:0,cold:25,wind:25,rain:0.8,snow:40,fog:10,humid:1.5},
+  {k:'Tennis / pickleball',icon:'🎾',heat:1,cold:45,wind:15,rain:1.3,snow:60,fog:10,humid:1.2},
+  {k:'Golf',icon:'⛳',heat:3,cold:42,wind:20,rain:1.0,snow:60,fog:15,humid:0.5}
 ];
 function sportScore(sp,h,wb){
-  let sc=100, why=[], mph=windMph(h.windRaw||h.wind);
-  const f=wb.wbgt-sp.heat, hc=f<80?0:f<85?1:f<88?2:f<90?3:4;
-  if(hc){ sc-=[0,15,40,65,90][hc]; why.push([[0,15,40,65,90][hc],`WBGT ${Math.round(wb.wbgt)}° (${wbgtCat(wb.wbgt)[1].toLowerCase()} heat risk)`]); }
-  const wc=windChill(h.temp,mph+(sp.ride||0)), cl=`${wc<h.temp-2?(sp.ride?'riding wind chill':'wind chill'):'temp'} ${Math.round(wc)}°`;
-  if(wc<45){ const p=Math.round((45-Math.max(wc,sp.cold))*0.8); if(p>0){ sc-=p; why.push([p,cl]); } }
-  if(wc<sp.cold){ const p=wc<sp.cold-30?80:Math.min(60,Math.round((sp.cold-wc)*3)); sc-=p; why.push([p,cl]); }
-  if(h.pop>=30){ const p=Math.round((h.pop-20)*0.6*sp.rain); sc-=p; why.push([p,`${h.pop}% rain`]); }
-  if(mph>sp.wind){ const p=Math.round((mph-sp.wind)*4); sc-=p; why.push([p,`wind ${Math.round(mph)} mph`]); }
-  if(!h.day){ sc-=12; why.push([12,'dark']); }
-  if(/thunder/i.test(h.short)){ sc=Math.min(sc,8); why.push([999,'lightning risk']); }
-  sc=Math.max(0,Math.min(100,Math.round(sc))); why.sort((a,b)=>b[0]-a[0]);
+  const mph=windMph(h.wind), f=[], add=(name,val,p,note)=>f.push({name,val,p:Math.max(0,Math.round(p)),note});
+  // heat stress (WBGT flag)
+  const hf=wb.wbgt-sp.heat, hc=hf<80?0:hf<85?1:hf<88?2:hf<90?3:4;
+  add('Heat',`WBGT ${Math.round(wb.wbgt)}°`,[0,15,40,65,90][hc],hc?wbgtCat(wb.wbgt)[1].toLowerCase()+' heat risk':'');
+  // humidity — muggy air slows sweat cooling even below heat-flag levels
+  add('Humidity',h.dew!=null?`dew pt ${h.dew}°`:'—',h.dew!=null&&h.temp>60&&h.dew>=62?(h.dew-62)*sp.humid:0,h.dew>=70?'oppressive':h.dew>=65?'muggy':'');
+  // cold / wind chill (cycling adds its own riding wind)
+  const wc=windChill(h.temp,mph+(sp.ride||0));
+  let cp=wc<45?(45-Math.max(wc,sp.cold))*0.8:0; if(wc<sp.cold) cp+=wc<sp.cold-30?80:Math.min(60,(sp.cold-wc)*3);
+  add('Cold',`${wc<h.temp-2?(sp.ride?'riding chill':'wind chill'):'temp'} ${Math.round(wc)}°`,cp,wc<sp.cold?'too cold':wc<45?'chilly':'');
+  // rain chance
+  add('Rain',`${h.pop}% chance`,h.pop>=30?(h.pop-20)*0.6*sp.rain+(/rain|shower|drizzle/i.test(h.short)&&h.pop>=50?8:0):0,h.pop>=60?'likely':h.pop>=30?'possible':'');
+  // wind
+  add('Wind',`${Math.round(mph)} mph`,mph>sp.wind?(mph-sp.wind)*4:mph>sp.wind-5?(mph-(sp.wind-5))*1.5:0,mph>sp.wind?'too windy':mph>sp.wind-5?'breezy':'');
+  // snow / ice and fog from the NWS wording
+  const wintry=/snow|sleet|freezing|ice|wintry/i.test(h.short), foggy=/fog|mist/i.test(h.short);
+  add('Snow / ice',wintry?'in forecast':'none',wintry?sp.snow:0,wintry?'slick surfaces':'');
+  add('Visibility',foggy?'fog':'good',foggy?sp.fog:0,foggy?'low visibility':'');
+  add('Daylight',h.day?'daytime':'dark',h.day?0:12,h.day?'':'after dark');
+  const storm=/thunder|t-storm/i.test(h.short);
+  add('Lightning',storm?'storms possible':'none',storm?999:0,storm?'get indoors':'');
+  let sc=100-f.reduce((a,x)=>a+(x.p>=999?0:x.p),0); if(storm) sc=Math.min(sc,8);
+  sc=Math.max(0,Math.min(100,Math.round(sc)));
+  const top=[...f].filter(x=>x.p>0).sort((a,b)=>b.p-a.p);
   const lab=sc>=80?['Great','var(--green)']:sc>=60?['Good','var(--green-soft)']:sc>=40?['Fair','var(--yellow)']:sc>=20?['Poor','var(--orange)']:['Avoid','var(--red)'];
-  return {sc, lab:lab[0], col:lab[1], why:why.length?why[0][1]:'ideal conditions'};
+  return {sc, lab:lab[0], col:lab[1], f, why:top.length?`${top[0].name.toLowerCase()}: ${top[0].val}`:'ideal conditions'};
 }
 function sportcast(){
   const w=S.wx; if(!w) return null; const lat=w.lat??S.wxLoc?.lat, lon=w.lon??S.wxLoc?.lon;
@@ -2377,22 +2394,60 @@ function sportcast(){
     return {sp, now:sc[0], scores:sc, best:{from:hrs[bi].h.time, to:hrs[bi+bl-1].h.time, sc:sc[bi]}}; }) };
 }
 const hrTxt=t=>new Date(t).toLocaleTimeString([], {hour:'numeric'}).replace(':00','').replace(' ','').toLowerCase();
+function heatIndex(t,rh){ if(t<80||rh==null) return t; const hi=-42.379+2.04901523*t+10.14333127*rh-0.22475541*t*rh-0.00683783*t*t-0.05481717*rh*rh+0.00122874*t*t*rh+0.00085282*t*rh*rh-0.00000199*t*t*rh*rh; return hi; }
+const WXVARS={
+  wbgt:{l:'WBGT',u:'°F',get:x=>x.wb.wbgt,col:x=>wbgtCat(x.wb.wbgt)[2]},
+  temp:{l:'Temp',u:'°F',get:x=>x.h.temp},
+  feels:{l:'Feels like',u:'°F',get:x=>{ const m=windMph(x.h.wind); return Math.round(x.h.temp>=80?heatIndex(x.h.temp,x.h.rh):windChill(x.h.temp,m)); }},
+  dew:{l:'Dew point',u:'°F',get:x=>x.h.dew},
+  rh:{l:'Humidity',u:'%',get:x=>x.h.rh,min0:true},
+  wind:{l:'Wind',u:' mph',get:x=>Math.round(windMph(x.h.wind)),min0:true},
+  pop:{l:'Rain chance',u:'%',get:x=>x.h.pop,min0:true,max:100,col:()=>'var(--blue)'},
+  sky:{l:'Cloud cover',u:'%',get:x=>Math.round(skyCover(x.h.short)*100),min0:true,max:100,col:()=>'#8b93a1'},
+  sun:{l:'Sunshine',u:' W/m²',get:x=>x.wb.sun,min0:true,col:()=>'var(--yellow)'}
+};
+let wxVar='wbgt';
+function wxChartSVG(c,key){
+  const V=WXVARS[key], vals=c.hrs.map(x=>{ const v=V.get(x); return v==null?null:+v; }), ok=vals.filter(v=>v!=null);
+  if(!ok.length) return '<div class="empty">No data for this variable.</div>';
+  let lo=V.min0?0:Math.floor(Math.min(...ok)-4), hi=V.max??Math.ceil(Math.max(...ok)+(V.min0?Math.max(...ok)*0.15+1:4)); if(hi<=lo) hi=lo+1;
+  const W=340,H=150,T=18,B=22,n=vals.length,bw=(W-8)/n;
+  const bars=vals.map((v,i)=>{ if(v==null) return ''; const y=T+(1-(v-lo)/(hi-lo))*(H-T-B), x=4+i*bw;
+    return `<rect x="${(x+1).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw-2).toFixed(1)}" height="${(H-B-y).toFixed(1)}" rx="2.5" fill="${V.col?V.col(c.hrs[i]):'var(--green)'}" data-wi="${i}"/>`; }).join('');
+  const mxI=vals.indexOf(Math.max(...ok)), mnI=vals.indexOf(Math.min(...ok));
+  const lbl=(i,v)=>{ const y=T+(1-(v-lo)/(hi-lo))*(H-T-B); return `<text x="${(4+i*bw+bw/2).toFixed(1)}" y="${(y-4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">${Math.round(v)}</text>`; };
+  const ticks=c.hrs.map((x,i)=>i%4===0?`<text x="${(4+i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--muted)">${hrTxt(x.h.time)}</text>`:'').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${bars}${lbl(mxI,ok.length?Math.max(...ok):0)}${mnI!==mxI?lbl(mnI,Math.min(...ok)):''}${ticks}</svg>`;
+}
 function sportcastHTML(){
   const c=sportcast(); if(!c) return '';
   const now=c.hrs[0], cat=wbgtCat(now.wb.wbgt), mx=c.hrs.reduce((a,x)=>x.wb.wbgt>a.wb.wbgt?x:a,c.hrs[0]);
-  return `<div class="card tight" style="background:var(--card);margin-top:12px"><div class="row between"><b>WBGT (heat stress)</b><span class="chip" style="background:${cat[2]}22;color:${cat[2]};font-weight:700">${cat[1]}</span></div>
-      <div class="row" style="gap:14px;margin-top:8px"><div style="font-size:34px;font-weight:750">${Math.round(now.wb.wbgt)}°F</div>
-        <div class="sub small">${cat[3]}<br>Peak next 24 h: <b style="color:var(--ink)">${Math.round(mx.wb.wbgt)}°</b> at ${hrTxt(mx.h.time)}</div></div>
-      <div class="wxhr" style="margin-top:10px">${c.hrs.map(x=>{ const k=wbgtCat(x.wb.wbgt); return `<div style="box-shadow:inset 0 -4px 0 ${k[2]}"><span class="sub small">${hrTxt(x.h.time)}</span><b>${Math.round(x.wb.wbgt)}°</b><span class="sub" style="font-size:11px">${x.h.temp}° air</span></div>`; }).join('')}</div>
-      <div class="sub" style="font-size:11.5px;margin-top:8px">Estimated in full sun from NWS temperature, dew point, wind and sky cover plus the sun angle — not a measured WBGT.</div></div>
+  const fRow=x=>`<div class="row between" style="font-size:13.5px;padding:3px 0"><span>${x.name} <span class="sub">· ${esc(x.val)}${x.note?` (${esc(x.note)})`:''}</span></span><b style="color:${x.p>=999?'var(--red)':x.p>=25?'var(--orange)':x.p>0?'var(--yellow)':'var(--muted)'}">${x.p>=999?'⚡':x.p>0?'−'+x.p:'✓'}</b></div>`;
+  return `<div class="card tight" style="background:var(--card);margin-top:12px"><div class="row between"><b>Conditions over time</b><span class="chip" style="background:${cat[2]}22;color:${cat[2]};font-weight:700">WBGT ${Math.round(now.wb.wbgt)}° · ${cat[1]}</span></div>
+      <div class="sub small" style="margin:4px 0 8px">${cat[3]} Peak WBGT next 24 h: <b style="color:var(--ink)">${Math.round(mx.wb.wbgt)}°</b> at ${hrTxt(mx.h.time)}.</div>
+      <div class="chips" id="wxVars" style="margin-bottom:8px">${Object.entries(WXVARS).map(([k,v])=>`<button class="chip ${k===wxVar?'on':''}" data-wv="${k}">${v.l}</button>`).join('')}</div>
+      <div id="wxChart">${wxChartSVG(c,wxVar)}</div>
+      <div class="sub small" id="wxPick" style="min-height:18px;text-align:center">Tap a bar for that hour</div>
+      <div class="sub" style="font-size:11.5px;margin-top:4px">WBGT is estimated in full sun from NWS temperature, dew point, wind and sky cover plus the sun angle — not a measured value.</div></div>
     <div class="card tight" style="background:var(--card)"><div class="row between"><b>🏅 Sportcast</b><span class="sub small">next 24 hours</span></div>
-      ${c.sports.map((s,i)=>`<details class="li" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
+      ${c.sports.map(s=>{ const bi=c.hrs.findIndex(x=>x.h.time===s.best.from);
+        return `<details class="li" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
           <div class="grow" style="min-width:0"><div style="font-weight:600">${s.sp.k}</div><div class="sub small">Now: ${esc(s.now.why)} · Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} (${s.best.sc.lab})</div></div>
-          <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700">${s.now.lab}</span></div></summary>
-        <div style="display:flex;gap:3px;margin-top:10px">${s.scores.map((x,j)=>`<i title="${hrTxt(c.hrs[j].h.time)}: ${x.lab} — ${x.why}" style="flex:1;height:18px;border-radius:4px;background:${x.col}"></i>`).join('')}</div>
+          <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700">${s.now.lab} ${s.now.sc}</span></div></summary>
+        <div style="display:flex;gap:3px;margin-top:10px">${s.scores.map((x,j)=>`<i title="${hrTxt(c.hrs[j].h.time)}: ${x.lab} ${x.sc} — ${x.why}" style="flex:1;height:18px;border-radius:4px;background:${x.col}"></i>`).join('')}</div>
         <div class="row between sub" style="font-size:11px;margin-top:3px"><span>${hrTxt(c.hrs[0].h.time)}</span><span>${hrTxt(c.hrs[Math.floor(c.hrs.length/2)].h.time)}</span><span>${hrTxt(c.hrs[c.hrs.length-1].h.time)}</span></div>
-        </details>`).join('')}
-      <div class="sub" style="font-size:11.5px;margin-top:6px">Tap an activity for its 24-hour outlook. Ratings weigh heat (WBGT), wind chill, rain chance, wind, darkness and lightning for each activity.</div></div>`;
+        <div class="tiles" style="gap:8px;margin-top:10px"><div class="tile" style="padding:10px"><b style="font-size:13px">Now · ${s.now.sc}/100</b>${s.now.f.map(fRow).join('')}</div>
+          <div class="tile" style="padding:10px"><b style="font-size:13px">Best ${hrTxt(s.best.from)} · ${s.scores[bi].sc}/100</b>${s.scores[bi].f.map(fRow).join('')}</div></div>
+        </details>`; }).join('')}
+      <div class="sub" style="font-size:11.5px;margin-top:6px">Each rating starts at 100 and loses points for heat (WBGT), humidity, cold/wind chill, rain chance, wind, snow/ice, fog, darkness and lightning — tuned per activity. Tap one to see the breakdown.</div></div>`;
+}
+function bindWxChart(m){
+  const c=sportcast(); if(!c) return;
+  const bindBars=()=>m.querySelectorAll('#wxChart [data-wi]').forEach(r=>r.onclick=()=>{ const i=+r.dataset.wi, x=c.hrs[i], V=WXVARS[wxVar], v=V.get(x);
+    m.querySelector('#wxPick').innerHTML=`<b style="color:var(--ink)">${hrTxt(x.h.time)}</b> · ${V.l} ${v==null?'—':Math.round(v)+V.u} · ${esc(x.h.short)}`; });
+  m.querySelectorAll('[data-wv]').forEach(b=>b.onclick=()=>{ wxVar=b.dataset.wv; m.querySelectorAll('[data-wv]').forEach(z=>z.classList.toggle('on',z===b));
+    m.querySelector('#wxChart').innerHTML=wxChartSVG(c,wxVar); m.querySelector('#wxPick').textContent='Tap a bar for that hour'; bindBars(); });
+  bindBars();
 }
 
 function runTip(h){
@@ -2419,6 +2474,7 @@ function wxSheet(){
     <div class="sub small" style="margin-top:12px">National Weather Service hourly forecast${w.office?` · ${esc(w.office)} office`:''} · updated ${ago<1?'just now':ago+' min ago'}</div>
     <button class="block btn-green" data-close style="margin-top:14px">Done</button>`, m=>{
     m.querySelector('#wxRef').onclick=()=>{ m.remove(); loadWx(true,true); };
+    bindWxChart(m);
   });
 }
 const QUOTES=[
