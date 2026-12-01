@@ -24,36 +24,46 @@ const tz = conf.tz || 'America/New_York';
 const dkeyFn = t => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
 const hrFn = t => new Date(t).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric' }).replace(':00', '').replace(' ', '').toLowerCase();
 const localHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
-const c = { best: true, heat: true, storm: true, cold: true, rain: false, minScore: 80, quietFrom: 21, quietTo: 7, sports: ['Running'], ...(conf.cfg || {}) };
+const c = { best: true, heat: true, storm: true, cold: true, rain: false, minScore: 80, quietFrom: 21, quietTo: 7, sports: ['Running'], sendHours: [7, 12], ...(conf.cfg || {}) };
+const rem = (conf.cfg && conf.cfg.rem) || null;   // habit / nutrition reminders (only if the setup code includes them)
 const quiet = c.quietFrom > c.quietTo ? (localHour >= c.quietFrom || localHour < c.quietTo) : (localHour >= c.quietFrom && localHour < c.quietTo);
-if (quiet && !TEST) { console.log('Inside quiet hours — skipping.'); process.exit(0); }
-
-const UA = { 'User-Agent': 'CoachSportcast/1.0 (personal fitness app)', Accept: 'application/geo+json' };
-const get = async u => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error('NWS ' + r.status); return r.json(); };
-const pt = await get(`https://api.weather.gov/points/${(+conf.lat).toFixed(3)},${(+conf.lon).toFixed(3)}`);
-const fc = await get(pt.properties.forecastHourly);
-const hourly = (fc.properties.periods || []).filter(x => new Date(x.endTime) > new Date()).slice(0, 24).map(nwsHour);
-const sc = computeSportcast(hourly, conf.lat, conf.lon, conf.ps || { heat: 0, cold: 0 });
+if (quiet && !TEST && !DRY) { console.log('Inside quiet hours — skipping.'); process.exit(0); }
 const today = dkeyFn(Date.now());
-let alerts = alertsFrom(sc, c, today, dkeyFn, hrFn);
 
-// once per alert type per day (state carried between runs by actions/cache)
+// once per alert/reminder per day (state carried between runs by actions/cache)
 const STATE = 'sportcast-state.json';
 let state = {}; try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch {}
 if (state.date !== today) state = { date: today, sent: {} };
+
+let alerts = [];
+if (c.sendHours.includes(localHour) || TEST || DRY) {
+  const UA = { 'User-Agent': 'CoachSportcast/1.0 (personal fitness app)', Accept: 'application/geo+json' };
+  const get = async u => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error('NWS ' + r.status); return r.json(); };
+  const pt = await get(`https://api.weather.gov/points/${(+conf.lat).toFixed(3)},${(+conf.lon).toFixed(3)}`);
+  const fc = await get(pt.properties.forecastHourly);
+  const hourly = (fc.properties.periods || []).filter(x => new Date(x.endTime) > new Date()).slice(0, 24).map(nwsHour);
+  const sc = computeSportcast(hourly, conf.lat, conf.lon, conf.ps || { heat: 0, cold: 0 });
+  alerts = alertsFrom(sc, c, today, dkeyFn, hrFn);
+  if (DRY) {
+    console.log(`Dry run (sample city): ${hourly.length} hours, best running ${hrFn(sc.sports[0].best.from)} score ${sc.sports[0].best.sc.sc}`);
+    for (const a of alerts) console.log(' •', a.title, '|', a.body.replace(/\n/g, ' / '));
+    process.exit(0);
+  }
+}
+// reminders: the phone composes the text from what you've logged today
+if (rem) {
+  if (rem.habits && rem.habitsHour === localHour) alerts.push({ key: 'rem-habits', payload: { type: 'reminder', kind: 'habits' } });
+  if (rem.food) for (const h of rem.foodHours || []) if (h === localHour) alerts.push({ key: 'rem-food-' + h, payload: { type: 'reminder', kind: 'food' } });
+}
 if (TEST) alerts = alerts.length ? alerts : [{ key: 'test', title: '🏅 Sportcast test', body: 'Background alerts are working — nothing to report for your picks right now.' }];
 else alerts = alerts.filter(a => !state.sent[a.key]);
 
-if (DRY) {
-  console.log(`Dry run (sample city): ${hourly.length} hours, best running ${hrFn(sc.sports[0].best.from)} score ${sc.sports[0].best.sc.sc}`);
-  for (const a of alertsFrom(sc, c, today, dkeyFn, hrFn)) console.log(' •', a.title, '|', a.body.replace(/\n/g, ' / '));
-  process.exit(0);
-}
 webpush.setVapidDetails('mailto:sportcast-alerts@users.noreply.github.com', pub, priv);
 let sent = 0;
 for (const a of alerts) {
   try {
-    const r = await webpush.sendNotification(conf.sub, JSON.stringify({ title: a.title, body: a.body, tag: 'coach-' + a.key }), { TTL: 4 * 3600, urgency: 'high' });
+    const body = a.payload || { title: a.title, body: a.body, tag: 'coach-' + a.key };
+    const r = await webpush.sendNotification(conf.sub, JSON.stringify(body), { TTL: 3 * 3600, urgency: 'high' });
     console.log('Push service answered', r.statusCode, '(201 = accepted for delivery)');
     if (!TEST) state.sent[a.key] = Date.now(); sent++;
   } catch (e) {
@@ -62,4 +72,4 @@ for (const a of alerts) {
   }
 }
 fs.writeFileSync(STATE, JSON.stringify(state));
-console.log(`Checked ${hourly.length} forecast hours, ${alerts.length} alert(s) due, ${sent} sent.`);
+console.log(`Local hour ${localHour}: ${alerts.length} item(s) due, ${sent} sent.`);

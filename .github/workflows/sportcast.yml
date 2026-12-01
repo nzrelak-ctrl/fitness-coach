@@ -1,12 +1,10 @@
 name: Sportcast alerts
 
-# Morning and midday check. GitHub runs cron in UTC and may start a few minutes late.
-#   13:10 UTC ≈ 7:10 am Central (8:10 am during daylight time)
-#   18:10 UTC ≈ 12:10 pm Central (1:10 pm during daylight time)
+# Runs hourly. The script sends weather alerts at the hours in the setup code (default 7 am + noon local)
+# and habit / nutrition reminders at their chosen hours. GitHub may start runs a few minutes late.
 on:
   schedule:
-    - cron: '10 13 * * *'
-    - cron: '10 18 * * *'
+    - cron: '10 * * * *'
   workflow_dispatch:
     inputs:
       test:

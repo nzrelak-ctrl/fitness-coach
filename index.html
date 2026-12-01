@@ -774,7 +774,7 @@ function seedState(){
 const KEY='coach_v2';
 let S = null; S = loadState();
 function loadState(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d && d.v===2) return {...seedState(), ...d}; }catch(e){} const s=seedState(); localStorage.setItem(KEY,JSON.stringify(s)); return s; }
-function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); if(typeof queueStatus==='function') queueStatus(); }
 
 /* =====================================================================
    HELPERS
@@ -2443,7 +2443,8 @@ function sportcastCard(){
 
 /* ---------- Sportcast alerts (local notifications; checked whenever Coach refreshes the weather) ---------- */
 const PUSH_PUBLIC_KEY='BMOsDiyhCV2PfE7TVR0lK22Che-zdDTvyzZEMeywWB-s1OMv0FlD4pDcKSmtGsPrK8gEMPjCn9o2Fjx_s-LXEGM';   // VAPID public key (the private half is a GitHub secret)
-const ALERT_DEFAULT={on:false, sports:['Running','Walking / hiking'], best:true, heat:true, storm:true, cold:true, rain:false, minScore:80, quietFrom:21, quietTo:7};
+const ALERT_DEFAULT={on:false, sports:['Running','Walking / hiking'], best:true, heat:true, storm:true, cold:true, rain:false, minScore:80, quietFrom:21, quietTo:7,
+  sendHours:[7,12], rem:{habits:true, habitsHour:20, food:true, foodHours:[13,19]}};
 const alertCfg=()=>({...ALERT_DEFAULT,...(S.alerts||{})});
 const notifySupported=()=>'Notification' in window && 'serviceWorker' in navigator;
 async function notify(title, body, tag){
@@ -2454,6 +2455,29 @@ async function notify(title, body, tag){
 }
 function inQuiet(c,d=new Date()){ const h=d.getHours(); return c.quietFrom>c.quietTo ? (h>=c.quietFrom||h<c.quietTo) : (h>=c.quietFrom&&h<c.quietTo); }
 function alertCandidates(){ return alertsFrom(sportcast(), alertCfg(), dkey(), dkey, hrTxt); }
+/* ---------- habit & nutrition reminders ---------- */
+function todayStatusObj(){
+  const k=dkey(), d=habitsDone(k), m=dayMacros(k), N=S.nutrition;
+  return {date:k, habits:{done:d.done, total:d.total, missing:S.habitDefs.filter(h=>!habitHit(h,k)).map(h=>`${h.icon} ${h.name}`)},
+    food:{cal:Math.round(m.cal), target:N.cal, p:Math.round(m.p), pt:N.p, meals:new Set((S.food[k]||[]).map(f=>f.meal)).size}};
+}
+let stT=null;
+function queueStatus(){ clearTimeout(stT); stT=setTimeout(()=>{ if(!('caches' in window)) return;
+  caches.open('coach-status').then(c=>c.put(new URL('coach-status.json',location.href.replace(/[^/]*$/,'')).href, new Response(JSON.stringify(todayStatusObj()),{headers:{'Content-Type':'application/json'}}))).catch(()=>{}); },1500); }
+function reminderMsg(kind){ const st=todayStatusObj();
+  if(kind==='habits'){ const h=st.habits; if(!h.total) return null; if(h.done>=h.total) return null;
+    return [`📋 ${h.total-h.done} habit${h.total-h.done===1?'':'s'} left today`, h.missing.slice(0,4).join(' · ')]; }
+  const f=st.food; if(!f.cal) return ['🍽️ Log your meals',`Nothing logged yet today — target ${f.target.toLocaleString()} cal.`];
+  if(f.cal>=f.target*0.9) return null;
+  return [`🍽️ ${f.cal.toLocaleString()} of ${f.target.toLocaleString()} cal logged`,`Protein ${f.p} / ${f.pt} g · ${(f.target-f.cal).toLocaleString()} cal to go`]; }
+async function checkReminders(){ // in-app mode: once per reminder per day, after its hour, outside quiet hours
+  const c=alertCfg(), r=c.rem||{}; if(!c.on||c.server||!notifySupported()||Notification.permission!=='granted'||inQuiet(c)) return;
+  const h=new Date().getHours(), log=S.alertLog=S.alertLog||{}, today=dkey(), due=[];
+  if(r.habits&&h>=r.habitsHour) due.push(['habits','rem-habits']);
+  if(r.food) (r.foodHours||[]).forEach(fh=>{ if(h>=fh) due.push(['food','rem-food-'+fh]); });
+  for(const [kind,key] of due){ if(log[key+':'+today]) continue; const m=reminderMsg(kind); log[key+':'+today]=Date.now(); if(m) await notify(m[0],m[1],'coach-rem-'+kind); }
+  save();
+}
 async function checkAlerts(force=false){
   const cfg=alertCfg(); if(!cfg.on||cfg.server||!notifySupported()||Notification.permission!=='granted') return 0;
   if(!force&&inQuiet(cfg)) return 0;
@@ -2477,10 +2501,19 @@ function alertsCardHTML(){
     <div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${[['best','🏅 Good windows'],['heat','🥵 Heat risk'],['storm','⚡ Storms'],['cold','🥶 Cold'],['rain','🌧️ Rain']].map(([k,l])=>`<button class="chip ${c[k]?'on':''}" data-alt="${k}">${l}</button>`).join('')}</div>
     <div class="row"><label class="f grow"><span>"Good" means score of at least</span><select id="alMin">${[60,70,80,90].map(v=>`<option ${v===c.minScore?'selected':''}>${v}</option>`).join('')}</select></label></div>
     <div class="row"><label class="f grow"><span>Quiet from</span><select id="alQf">${hrsOpt(c.quietFrom)}</select></label><label class="f grow"><span>until</span><select id="alQt">${hrsOpt(c.quietTo)}</select></label></div>
+    <div style="border-top:1px solid var(--line);margin:4px 0 12px;padding-top:12px"><b>Daily reminders</b>
+      <div class="sub small" style="margin:2px 0 8px">Only sent if there's something left to do — they read what you've logged today.</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <button class="chip ${c.rem?.habits?'on':''}" data-rem="habits">📋 Habits</button>
+        <label class="f" style="margin:0;width:110px"><span>at</span><select id="remH">${hrsOpt(c.rem?.habitsHour??20)}</select></label></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+        <button class="chip ${c.rem?.food?'on':''}" data-rem="food">🍽️ Nutrition</button>
+        <label class="f" style="margin:0;width:110px"><span>at</span><select id="remF1">${hrsOpt(c.rem?.foodHours?.[0]??13)}</select></label>
+        <label class="f" style="margin:0;width:110px"><span>and</span><select id="remF2"><option value="-1">—</option>${hrsOpt(c.rem?.foodHours?.[1]??19)}</select></label></div></div>
     <button class="block" id="alTest">Send a test alert now</button>
     <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">
       <div class="row between"><b>Background alerts</b>${c.server?'<span class="chip on">On</span>':''}</div>
-      <div class="sub small" style="margin:4px 0 10px">${c.server?'Your GitHub repo checks the forecast around <b>7 am</b> and <b>noon</b> (Central) and pushes these alerts even when Coach is closed. Local alerts are paused so you don\'t get doubles.':'Get these alerts even when Coach is closed: your GitHub repo checks the NWS forecast around 7 am and noon (Central) and pushes them to this phone.'}</div>
+      <div class="sub small" style="margin:4px 0 10px">${c.server?'Your GitHub repo checks hourly: weather alerts around <b>7 am</b> and <b>noon</b>, plus your habit and nutrition reminders, even when Coach is closed. After changing anything here, tap <b>Update setup code</b> and save it as the secret again. Local alerts are paused so you don\'t get doubles.':'Get these alerts even when Coach is closed: your GitHub repo checks the NWS forecast around 7 am and noon (Central) and pushes them to this phone.'}</div>
       ${c.server?`<div class="row"><button class="grow" id="srvOn">Update setup code</button><button class="grow btn-ghost red" id="srvOff">Turn off</button></div>`:`<button class="block btn-green" id="srvOn">Set up background alerts</button>`}</div></div>`;
 }
 const b64u=s=>{ const p='='.repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b,ch=>ch.charCodeAt(0)); };
@@ -2491,7 +2524,7 @@ async function serverSetupCode(){
   if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u(PUSH_PUBLIC_KEY)});
   const c=alertCfg(), ps=personalShift();
   const conf={v:1, sub:sub.toJSON(), lat:+S.wxLoc.lat.toFixed(2), lon:+S.wxLoc.lon.toFixed(2), tz:Intl.DateTimeFormat().resolvedOptions().timeZone,
-    ps:{heat:ps.heat, cold:ps.cold}, cfg:{sports:c.sports, best:c.best, heat:c.heat, storm:c.storm, cold:c.cold, rain:c.rain, minScore:c.minScore, quietFrom:c.quietFrom, quietTo:c.quietTo}};
+    ps:{heat:ps.heat, cold:ps.cold}, cfg:{sports:c.sports, best:c.best, heat:c.heat, storm:c.storm, cold:c.cold, rain:c.rain, minScore:c.minScore, quietFrom:c.quietFrom, quietTo:c.quietTo, sendHours:c.sendHours||[7,12], rem:c.rem||ALERT_DEFAULT.rem}};
   return btoa(unescape(encodeURIComponent(JSON.stringify(conf))));
 }
 function setupCodeSheet(code){
@@ -2522,6 +2555,10 @@ function bindAlertsCard(){
     set({on:true}); render(); toast('Sportcast alerts on'); if(S.wx) checkAlerts(); };
   $$('[data-als]').forEach(b=>b.onclick=()=>{ const k=b.dataset.als, s=new Set(alertCfg().sports); s.has(k)?s.delete(k):s.add(k); set({sports:[...s]}); b.classList.toggle('on'); });
   $$('[data-alt]').forEach(b=>b.onclick=()=>{ const k=b.dataset.alt; set({[k]:!alertCfg()[k]}); b.classList.toggle('on'); });
+  const remSet=o=>set({rem:{...ALERT_DEFAULT.rem,...(alertCfg().rem||{}),...o}});
+  $$('[data-rem]').forEach(b=>b.onclick=()=>{ const k=b.dataset.rem; remSet({[k]:!(alertCfg().rem||{})[k]}); b.classList.toggle('on'); });
+  $('#remH').onchange=e=>remSet({habitsHour:+e.target.value});
+  const fh=()=>[+$('#remF1').value,+$('#remF2').value].filter(x=>x>=0); $('#remF1').onchange=()=>remSet({foodHours:fh()}); $('#remF2').onchange=$('#remF1').onchange;
   $('#alMin').onchange=e=>set({minScore:+e.target.value}); $('#alQf').onchange=e=>set({quietFrom:+e.target.value}); $('#alQt').onchange=e=>set({quietTo:+e.target.value});
   $('#alTest').onclick=async()=>{
     if(!notifySupported()||Notification.permission!=='granted'){ toast('Turn alerts on first'); return; }
@@ -2828,12 +2865,12 @@ if(S.track){ tab='workout'; sub={track:true}; }
 applyTheme();
 render();
 // Sportcast alerts: check on launch and whenever Coach comes back to the foreground
-if(S.wx) checkAlerts(); loadWx(false,false);
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(S.wx) checkAlerts(); loadWx(false,false); } });
+if(S.wx) checkAlerts(); loadWx(false,false); checkReminders(); queueStatus();
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ if(S.wx) checkAlerts(); loadWx(false,false); checkReminders(); } else queueStatus(); });
 // opened from an alert → show the weather & Sportcast pop-up
 const openWx=()=>{ if(S.wx){ go('profile'); setTimeout(()=>wxSheet(),50); } };
-if(new URLSearchParams(location.search).get('open')==='weather'){ history.replaceState(null,'',location.pathname); openWx(); }
-if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); if(e.data&&e.data.version){ const el=$('#swver'); if(el) el.textContent=`Background worker: ${e.data.version}${parseInt(String(e.data.version).replace(/\D/g,''))>=23?' · can show background alerts':' · too old for background alerts — close & reopen Coach'}`; } });
+{ const o=new URLSearchParams(location.search).get('open'); if(o){ history.replaceState(null,'',location.pathname); o==='weather'?openWx():(o==='habits'||o==='nutrition')&&go(o); } }
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ if(e.data&&e.data.open==='weather') openWx(); if(e.data&&(e.data.open==='habits'||e.data.open==='nutrition')) go(e.data.open); if(e.data&&e.data.version){ const el=$('#swver'); if(el) el.textContent=`Background worker: ${e.data.version}${parseInt(String(e.data.version).replace(/\D/g,''))>=23?' · can show background alerts':' · too old for background alerts — close & reopen Coach'}`; } });
 if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
