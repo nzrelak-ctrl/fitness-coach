@@ -1,0 +1,66 @@
+name: Sportcast alerts
+
+# Morning and midday check. GitHub runs cron in UTC and may start a few minutes late.
+#   12:10 UTC ≈ 7:10 am Eastern (8:10 am during daylight time)
+#   17:10 UTC ≈ 12:10 pm Eastern (1:10 pm during daylight time)
+on:
+  schedule:
+    - cron: '10 12 * * *'
+    - cron: '10 17 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Send a test alert even if nothing is due'
+        type: boolean
+        default: false
+      dryrun:
+        description: 'Pipeline check with a sample city (sends nothing)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sportcast
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            sportcast-core.js
+            vapid-public.txt
+            scripts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install web-push
+        run: npm install --no-save --no-audit --no-fund web-push@3.6.7
+      - name: Restore today's alert log
+        uses: actions/cache/restore@v4
+        with:
+          path: sportcast-state.json
+          key: sportcast-state-${{ github.run_id }}
+          restore-keys: sportcast-state-
+      - name: Check forecast and send alerts
+        env:
+          SPORTCAST_CONFIG: ${{ secrets.SPORTCAST_CONFIG }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SPORTCAST_TEST: ${{ inputs.test || 'false' }}
+          SPORTCAST_DRYRUN: ${{ inputs.dryrun || 'false' }}
+        run: node scripts/sportcast-push.mjs
+      - name: Make sure the log file exists
+        if: always()
+        run: test -f sportcast-state.json || echo '{}' > sportcast-state.json
+      - name: Save today's alert log
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: sportcast-state.json
+          key: sportcast-state-${{ github.run_id }}

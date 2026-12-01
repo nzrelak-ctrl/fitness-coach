@@ -1,6 +1,6 @@
 // Offline cache for the app shell. Bump VERSION whenever index.html changes.
-const VERSION = 'coach-v22';
-const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './restaurants.json'];
+const VERSION = 'coach-v23';
+const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './restaurants.json', './sportcast-core.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -25,6 +25,14 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );
+});
+
+// Background Sportcast alerts pushed by the scheduled GitHub job.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Sportcast', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '🏅 Sportcast', {
+    body: d.body || '', tag: d.tag || 'coach-push', icon: 'icon-192.png', badge: 'icon-192.png', data: { open: 'weather' }
+  }));
 });
 
 // Tapping a Sportcast alert opens (or focuses) Coach on the weather pop-up.
