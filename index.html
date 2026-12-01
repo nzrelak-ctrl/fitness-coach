@@ -274,6 +274,13 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .wxhr::-webkit-scrollbar{display:none}
 .wxhr div{flex:0 0 58px;background:var(--card2);border-radius:12px;padding:8px 0;text-align:center;font-size:13px}
 .wxhr b{display:block;font-size:16px;margin:2px 0}
+.hcards{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -2px 0;padding:0 2px 4px;scrollbar-width:none;overscroll-behavior-x:contain}
+.hcards::-webkit-scrollbar{display:none}
+.hcard{flex:0 0 86%;scroll-snap-align:center;background:var(--card2);border-radius:12px;padding:10px 12px;border-top:3px solid var(--card3)}
+.hstrip i{cursor:pointer;outline-offset:1px}
+.hstrip i.cur{outline:2px solid var(--ink)}
+.scrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.scrow:first-of-type{border-top:0}
 </style>
 </head>
 <body>
@@ -1137,6 +1144,7 @@ function renderProfile(v){
     <div class="card"><div class="row between" style="margin-bottom:16px"><h2>This week</h2><button class="btn-green" id="startW" style="font-size:15px;padding:8px 14px">Start workout</button></div>
       ${weekStrip(0,{id:'pw'})}</div>
     ${runsCard()}
+    ${sportcastCard()}
     <div class="card"><div class="row between"><h2>Habits</h2><button class="chip" id="openHab" style="font-size:15px;padding:8px 14px">Open</button></div>
       ${(()=>{ const d=habitsDone(dkey()); return `<div class="row" style="gap:16px;margin-top:12px"><div style="position:relative;width:64px;height:64px">${ring(d.total?d.done/d.total:0,64,7)}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700">${d.done}/${d.total}</div></div>
         <div class="grow"><div style="font-weight:600">${d.done===d.total&&d.total?'All habits done today 🎉':`${d.total-d.done} habit${d.total-d.done===1?'':'s'} left today`}</div><div class="sub small">${S.habitDefs.filter(h=>!habitHit(h,dkey())).slice(0,3).map(h=>h.icon+' '+esc(h.name)).join(' · ')}</div></div></div>`; })()}
@@ -1158,6 +1166,8 @@ function renderProfile(v){
   $('#openHab').onclick=()=>go('habits');
   $('#gpsStart').onclick=()=>S.track?go('workout',{track:true}):gpsTypeSheet();
   $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
+  $$('[data-sc]').forEach(el=>el.onclick=()=>wxSheet(+el.dataset.sc));
+  if($('#scOn')) $('#scOn').onclick=()=>loadWx(true,true);
 }
 function setHabit(k,val,d=dkey()){ S.habits[d]={...(S.habits[d]||{}),[k]:val}; save(); }
 
@@ -2305,7 +2315,7 @@ async function loadWx(force, ask){
     S.wx={t:Date.now(), name:L.name, office:L.office, lat:L.lat, lon:L.lon, hourly:per.map(x=>({time:x.startTime,temp:x.temperature,short:x.shortForecast,day:x.isDaytime,
       pop:x.probabilityOfPrecipitation?.value??0, wind:`${x.windDirection||''} ${x.windSpeed||''}`.trim(), rh:x.relativeHumidity?.value??null,
       dew:x.dewpoint?.value!=null?Math.round(x.dewpoint.value*9/5+32):null}))};
-    save();
+    save(); if(tab==='profile') setTimeout(render,0);
   }catch(e){ if(ask) toast(e.code===1?'Location is blocked — allow it in Settings to see weather':e.message==='outside NWS coverage'?'NWS covers the U.S. only':'Couldn\'t load NWS weather'); }
   wxBusy=false;
   const chip=$('#wxChip'); if(chip) chip.innerHTML=wxChipHTML();
@@ -2430,14 +2440,17 @@ function sportcastHTML(){
       <div class="sub small" id="wxPick" style="min-height:18px;text-align:center">Tap a bar for that hour</div>
       <div class="sub" style="font-size:11.5px;margin-top:4px">WBGT is estimated in full sun from NWS temperature, dew point, wind and sky cover plus the sun angle — not a measured value.</div></div>
     <div class="card tight" style="background:var(--card)"><div class="row between"><b>🏅 Sportcast</b><span class="sub small">next 24 hours</span></div>
-      ${c.sports.map(s=>{ const bi=c.hrs.findIndex(x=>x.h.time===s.best.from);
-        return `<details class="li" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
+      ${c.sports.map((s,si)=>{ const bi=c.hrs.findIndex(x=>x.h.time===s.best.from);
+        return `<details class="li" data-si="${si}" style="padding:10px 0"><summary><div class="row" style="gap:10px"><span style="font-size:22px;width:28px;text-align:center">${s.sp.icon}</span>
           <div class="grow" style="min-width:0"><div style="font-weight:600">${s.sp.k}</div><div class="sub small">Now: ${esc(s.now.why)} · Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} (${s.best.sc.lab})</div></div>
           <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700">${s.now.lab} ${s.now.sc}</span></div></summary>
-        <div style="display:flex;gap:3px;margin-top:10px">${s.scores.map((x,j)=>`<i title="${hrTxt(c.hrs[j].h.time)}: ${x.lab} ${x.sc} — ${x.why}" style="flex:1;height:18px;border-radius:4px;background:${x.col}"></i>`).join('')}</div>
+        <div class="hstrip" style="display:flex;gap:3px;margin-top:10px">${s.scores.map((x,j)=>`<i data-hs="${si}.${j}" class="${j===0?'cur':''}" title="${hrTxt(c.hrs[j].h.time)}: ${x.lab} ${x.sc} — ${x.why}" style="flex:1;height:18px;border-radius:4px;background:${x.col}"></i>`).join('')}</div>
         <div class="row between sub" style="font-size:11px;margin-top:3px"><span>${hrTxt(c.hrs[0].h.time)}</span><span>${hrTxt(c.hrs[Math.floor(c.hrs.length/2)].h.time)}</span><span>${hrTxt(c.hrs[c.hrs.length-1].h.time)}</span></div>
-        <div class="tiles" style="gap:8px;margin-top:10px"><div class="tile" style="padding:10px"><b style="font-size:13px">Now · ${s.now.sc}/100</b>${s.now.f.map(fRow).join('')}</div>
-          <div class="tile" style="padding:10px"><b style="font-size:13px">Best ${hrTxt(s.best.from)} · ${s.scores[bi].sc}/100</b>${s.scores[bi].f.map(fRow).join('')}</div></div>
+        <div class="hcards nodrag" data-hc="${si}">${s.scores.map((x,j)=>{ const hh=c.hrs[j].h;
+          return `<div class="hcard" style="border-top-color:${x.col}"><div class="row between"><b>${hrTxt(hh.time)}${j===0?' · now':''}${j===bi?' · ★ best':''}</b>
+            <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${x.col};color:${x.col};font-weight:700;font-size:12.5px">${x.lab} ${x.sc}</span></div>
+            <div class="sub small" style="margin:2px 0 6px">${wxEmoji(hh.short,hh.day)} ${hh.temp}°F · ${esc(hh.short)}</div>${x.f.map(fRow).join('')}</div>`; }).join('')}</div>
+        <div class="sub" style="font-size:11px;text-align:center;margin-top:4px">Swipe for each hour · tap the color strip to jump</div>
         </details>`; }).join('')}
       <div class="sub" style="font-size:11.5px;margin-top:6px">Each rating starts at 100 and loses points for heat (WBGT), humidity, cold/wind chill, rain chance, wind, snow/ice, fog, darkness and lightning — tuned per activity. Tap one to see the breakdown.</div></div>`;
 }
@@ -2448,6 +2461,23 @@ function bindWxChart(m){
   m.querySelectorAll('[data-wv]').forEach(b=>b.onclick=()=>{ wxVar=b.dataset.wv; m.querySelectorAll('[data-wv]').forEach(z=>z.classList.toggle('on',z===b));
     m.querySelector('#wxChart').innerHTML=wxChartSVG(c,wxVar); m.querySelector('#wxPick').textContent='Tap a bar for that hour'; bindBars(); });
   bindBars();
+  // hour cards ⇄ color strip
+  m.querySelectorAll('.hcards').forEach(box=>{ const si=box.dataset.hc, strip=[...m.querySelectorAll(`[data-hs^="${si}."]`)];
+    const mark=j=>strip.forEach((b,k)=>b.classList.toggle('cur',k===j));
+    let t; box.addEventListener('scroll',()=>{ clearTimeout(t); t=setTimeout(()=>{ const cards=[...box.children], mid=box.scrollLeft+box.clientWidth/2;
+      let j=0, d=1e9; cards.forEach((cd,k)=>{ const dd=Math.abs(cd.offsetLeft+cd.offsetWidth/2-mid); if(dd<d){ d=dd; j=k; } }); mark(j); },80); });
+    strip.forEach((b,j)=>b.onclick=()=>{ const cd=box.children[j]; box.scrollTo({left:cd.offsetLeft-(box.clientWidth-cd.offsetWidth)/2,behavior:'smooth'}); mark(j); }); });
+}
+function sportcastCard(){
+  if(!S.wx) return `<div class="card"><div class="row between"><h2>🏅 Sportcast</h2><button class="btn-green" id="scOn" style="font-size:15px;padding:8px 14px">Turn on</button></div>
+    <div class="sub small" style="margin-top:6px">Hour-by-hour ratings for running, cycling, walking, field sports, tennis and golf from National Weather Service data — heat (WBGT), humidity, cold, rain, wind, snow, fog, daylight and lightning.</div></div>`;
+  const c=sportcast(), h=c.hrs[0], cat=wbgtCat(h.wb.wbgt);
+  return `<div class="card"><div class="row between"><h2>🏅 Sportcast</h2><span class="sub small">${wxEmoji(h.h.short,h.h.day)} ${h.h.temp}° · WBGT ${Math.round(h.wb.wbgt)}° <span style="color:${cat[2]}">●</span></span></div>
+    <div style="margin-top:6px">${c.sports.map((s,i)=>`<div class="scrow tap" data-sc="${i}"><span style="font-size:20px;width:26px;text-align:center">${s.sp.icon}</span>
+      <div class="grow" style="min-width:0"><div style="font-weight:600;font-size:15px">${s.sp.k}</div><div class="sub" style="font-size:12px">Best ${hrTxt(s.best.from)}${s.best.to!==s.best.from?'–'+hrTxt(s.best.to):''} · ${esc(s.now.why)}</div></div>
+      <div style="display:flex;gap:2px;width:54px">${s.scores.slice(0,12).map(x=>`<i style="flex:1;height:14px;border-radius:2px;background:${x.col}"></i>`).join('')}</div>
+      <span class="chip" style="background:none;box-shadow:inset 0 0 0 1.5px ${s.now.col};color:${s.now.col};font-weight:700;font-size:12.5px;min-width:66px;justify-content:center">${s.now.lab} ${s.now.sc}</span></div>`).join('')}</div>
+    <div class="sub" style="font-size:11.5px;margin-top:6px">Mini bars = next 12 hours · tap an activity for the hour-by-hour breakdown · NWS ${esc(S.wx.name||'')}</div></div>`;
 }
 
 function runTip(h){
@@ -2459,7 +2489,7 @@ function runTip(h){
   if(h.pop>=60) return '🌧️ Rain likely — a good day for the treadmill or a lifting session.';
   return '👟 Good conditions for a run or walk.';
 }
-function wxSheet(){
+function wxSheet(focus){
   const w=S.wx; if(!w) return; const h=w.hourly[0], ago=Math.round((Date.now()-w.t)/60000);
   sheet(`<div class="row between"><div><div class="eyebrow">📍 ${esc(w.name||'Your location')}</div><h2 style="margin:2px 0 0">Weather & Sportcast</h2></div><button class="chip" id="wxRef">↻ Refresh</button></div>
     <div class="row" style="gap:14px;margin:14px 0"><span style="font-size:56px;line-height:1">${wxEmoji(h.short,h.day)}</span>
@@ -2475,6 +2505,7 @@ function wxSheet(){
     <button class="block btn-green" data-close style="margin-top:14px">Done</button>`, m=>{
     m.querySelector('#wxRef').onclick=()=>{ m.remove(); loadWx(true,true); };
     bindWxChart(m);
+    if(focus!=null){ const d=m.querySelector(`details[data-si="${focus}"]`); if(d){ d.open=true; setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),60); } }
   });
 }
 const QUOTES=[
