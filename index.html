@@ -265,6 +265,14 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .tipsec div::before{content:"•";position:absolute;left:2px;color:var(--green)}
 #restbar .idle-only{display:none} #restbar.idle .idle-only{display:inline-block} #restbar.idle .run-only{display:none}
 #restbar.idle .prog{visibility:hidden}
+.wxchip{display:inline-flex;align-items:center;gap:6px;padding:0 12px;height:44px;border-radius:14px;background:var(--card2);font-weight:650;font-size:16px}
+.wxchip .em{font-size:20px;line-height:1}
+.quote{margin:-4px 0 14px;padding:8px 12px;border-left:3px solid var(--green);background:rgba(var(--green-rgb),.07);border-radius:0 10px 10px 0;font-size:14px;color:var(--ink2);min-height:38px;display:flex;align-items:center}
+.quote span{transition:opacity .45s}
+.wxhr{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.wxhr::-webkit-scrollbar{display:none}
+.wxhr div{flex:0 0 58px;background:var(--card2);border-radius:12px;padding:8px 0;text-align:center;font-size:13px}
+.wxhr b{display:block;font-size:16px;margin:2px 0}
 </style>
 </head>
 <body>
@@ -1114,7 +1122,8 @@ function renderProfile(v){
   const name=S.profile.name||'athlete';
   v.innerHTML=`
     <div class="top"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div><h1>Hi, ${esc(name)}</h1></div>
-      <button class="round" id="gear">${ICON.gear}</button></div>
+      <div class="row" style="gap:8px"><button class="wxchip" id="wxChip">${wxChipHTML()}</button><button class="round" id="gear">${ICON.gear}</button></div></div>
+    <div class="quote"><span id="quoteTxt">${esc(QUOTES[quoteIdx%QUOTES.length])}</span></div>
     <div class="card"><div class="hero"><div class="avatar">${esc(name[0].toUpperCase())}</div>
         <div class="grow" style="min-width:0"><div class="row between"><b style="font-size:19px">Level ${T.level}</b>
           <button class="chip" id="streakBtn" style="background:rgba(255,107,20,.15);color:var(--orange);font-weight:700">${ICON.flame.replace('<svg','<svg width="15"')} ${st} day${st===1?'':'s'}</button></div>
@@ -1138,6 +1147,8 @@ function renderProfile(v){
       <div class="sub small" style="margin-top:6px">x${(1+Math.min(st,10)*0.05).toFixed(2)} XP on your next workout</div></div>
     <div style="height:10px"></div>`;
   $('#gear').onclick=()=>go('settings');
+  $('#wxChip').onclick=()=>S.wx?wxSheet():loadWx(true,true);
+  loadWx(false,false); startQuotes();
   $('#startW').onclick=()=>{ tab='workout'; startSheet(); render(); };
   $('#logW').onclick=weightSheet;
   $('#streakBtn').onclick=()=>go('stats');
@@ -2256,6 +2267,88 @@ function runsCard(){
       <div class="sub small" style="margin-top:8px">This week: ${wkMi.toFixed(1)} mi over ${wk.length} ${wk.length===1?'activity':'activities'}</div>`
      :`<div class="sub small" style="margin-top:8px">Track a run, walk, hike or ride with your phone's GPS — distance, pace, splits, route map and calories.</div>`}</div>`;
 }
+
+/* =====================================================================
+   WEATHER (National Weather Service, api.weather.gov) + MOTIVATION
+   ===================================================================== */
+function wxEmoji(short,day){ const s=(short||'').toLowerCase();
+  if(/thunder|t-storm/.test(s)) return '⛈️'; if(/snow|flurr|sleet|ice|wintry|freezing/.test(s)) return '🌨️';
+  if(/rain|shower|drizzle/.test(s)) return /chance|slight|isolated|scattered/.test(s)&&day?'🌦️':'🌧️';
+  if(/fog|haze|smoke|mist/.test(s)) return '🌫️'; if(/mostly cloudy|overcast|^cloudy/.test(s)) return '☁️';
+  if(/partly/.test(s)) return day?'⛅':'☁️'; if(/mostly sunny|mostly clear/.test(s)) return day?'🌤️':'🌙';
+  if(/sunny|clear|fair/.test(s)) return day?'☀️':'🌙'; if(/wind|breezy/.test(s)) return '💨'; return '🌡️'; }
+function wxChipHTML(){ const w=S.wx; if(!w||!w.hourly||!w.hourly.length) return `<span class="em">📍</span><span class="small" style="font-weight:600">Weather</span>`;
+  const h=w.hourly[0]; return `<span class="em">${wxEmoji(h.short,h.day)}</span>${h.temp}°`; }
+let wxBusy=false;
+async function loadWx(force, ask){
+  const fresh=S.wx&&Date.now()-S.wx.t<30*60e3; if(fresh&&!force){ return; } if(wxBusy) return; wxBusy=true;
+  try{
+    let L=S.wxLoc;
+    if(!L || Date.now()-L.t>6*3600e3 || force){
+      if(!L && !ask && !S.wxAllowed){ wxBusy=false; return; }        // don't pop a location prompt until tapped once
+      const pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:false,timeout:12000,maximumAge:30*60e3}));
+      const lat=+pos.coords.latitude.toFixed(3), lon=+pos.coords.longitude.toFixed(3);
+      if(!L || Math.abs(L.lat-lat)>0.05 || Math.abs(L.lon-lon)>0.05){
+        const pt=await (await fetch(`https://api.weather.gov/points/${lat},${lon}`,{headers:{Accept:'application/geo+json'}})).json();
+        if(!pt.properties) throw new Error('outside NWS coverage');
+        const rl=pt.properties.relativeLocation?.properties||{};
+        L={lat,lon,hourly:pt.properties.forecastHourly,name:rl.city?`${rl.city}, ${rl.state}`:'',office:pt.properties.cwa};
+      }
+      L.t=Date.now(); S.wxLoc=L; S.wxAllowed=true;
+    }
+    const fc=await (await fetch(L.hourly,{headers:{Accept:'application/geo+json'}})).json();
+    const per=(fc.properties?.periods||[]).filter(x=>new Date(x.endTime)>new Date()).slice(0,12);
+    if(!per.length) throw new Error('no forecast');
+    S.wx={t:Date.now(), name:L.name, office:L.office, hourly:per.map(x=>({time:x.startTime,temp:x.temperature,short:x.shortForecast,day:x.isDaytime,
+      pop:x.probabilityOfPrecipitation?.value??0, wind:`${x.windDirection||''} ${x.windSpeed||''}`.trim(), rh:x.relativeHumidity?.value??null,
+      dew:x.dewpoint?.value!=null?Math.round(x.dewpoint.value*9/5+32):null}))};
+    save();
+  }catch(e){ if(ask) toast(e.code===1?'Location is blocked — allow it in Settings to see weather':e.message==='outside NWS coverage'?'NWS covers the U.S. only':'Couldn\'t load NWS weather'); }
+  wxBusy=false;
+  const chip=$('#wxChip'); if(chip) chip.innerHTML=wxChipHTML();
+  if(ask&&S.wx&&!document.querySelector('.modal')) wxSheet();
+}
+function runTip(h){
+  if(/thunder/i.test(h.short)) return '⚡ Thunderstorms around — move your run inside or wait it out.';
+  if(h.temp>=90||(h.dew||0)>=72) return '🥵 Hot and humid — slow your pace, run early or late and bring water.';
+  if(h.temp>=80) return '☀️ Warm — hydrate before you go and expect a slower pace.';
+  if(h.temp<=20) return '🥶 Very cold — layer up, cover hands and ears, and warm up indoors first.';
+  if(h.temp<=35) return '🧤 Chilly — gloves and a light layer; you\'ll warm up after a mile.';
+  if(h.pop>=60) return '🌧️ Rain likely — a good day for the treadmill or a lifting session.';
+  return '👟 Good conditions for a run or walk.';
+}
+function wxSheet(){
+  const w=S.wx; if(!w) return; const h=w.hourly[0], ago=Math.round((Date.now()-w.t)/60000);
+  sheet(`<div class="row between"><div><div class="eyebrow">📍 ${esc(w.name||'Your location')}</div><h2 style="margin:2px 0 0">Weather</h2></div><button class="chip" id="wxRef">↻ Refresh</button></div>
+    <div class="row" style="gap:14px;margin:14px 0"><span style="font-size:56px;line-height:1">${wxEmoji(h.short,h.day)}</span>
+      <div><div style="font-size:44px;font-weight:750;line-height:1">${h.temp}°F</div><div class="sub">${esc(h.short)}</div></div></div>
+    <div class="tiles three" style="gap:8px;margin-bottom:12px"><div class="tile"><div class="lbl">Rain</div><div class="val">${h.pop}%</div></div>
+      <div class="tile"><div class="lbl">Wind</div><div class="val" style="font-size:16px">${esc(h.wind)}</div></div>
+      <div class="tile"><div class="lbl">Dew point</div><div class="val">${h.dew!=null?h.dew+'°':'—'}</div></div></div>
+    <div class="coachline" style="margin:0 0 12px">${runTip(h)}</div>
+    <div class="sub small" style="margin-bottom:6px">Next 12 hours</div>
+    <div class="wxhr">${w.hourly.map(x=>`<div><span class="sub small">${new Date(x.time).toLocaleTimeString([], {hour:'numeric'})}</span><b>${wxEmoji(x.short,x.day)}</b>${x.temp}°<div class="sub" style="font-size:11px;background:none;padding:0">${x.pop?x.pop+'%':''}</div></div>`).join('')}</div>
+    <div class="sub small" style="margin-top:12px">National Weather Service hourly forecast${w.office?` · ${esc(w.office)} office`:''} · updated ${ago<1?'just now':ago+' min ago'}</div>
+    <button class="block btn-green" data-close style="margin-top:14px">Done</button>`, m=>{
+    m.querySelector('#wxRef').onclick=()=>{ m.remove(); loadWx(true,true); };
+  });
+}
+const QUOTES=[
+  "Small wins every day add up to big results.","You don't have to be extreme, just consistent.","The weight doesn't care about your excuses.",
+  "Show up today. Future you is counting on it.","Progress, not perfection.","One more rep. One more day. One more step.",
+  "Discipline is choosing what you want most over what you want now.","Strong is built, not born.","Your only competition is who you were yesterday.",
+  "Sweat now, shine later.","Rest is part of the plan — recover like you mean it.","Make the hard thing the habit.",
+  "A slow rep is still a rep. A slow mile is still a mile.","Every set is a vote for the person you're becoming.","Do it tired. Do it anyway.",
+  "Motivation gets you started; habits keep you going.","Earn the rest day.","Hydrate, eat your protein, go to bed. Repeat.",
+  "The best workout is the one you actually do.","Strength grows outside your comfort zone.","Write it down, lift it, beat it next week.",
+  "Consistency beats intensity when intensity doesn't show up.","Fall in love with the process and the results will follow.",
+  "You're one workout away from a better mood.","Today's soreness is tomorrow's strength.","Don't count the days — make the days count.",
+  "Control the controllables: sleep, food, effort.","Be stronger than your strongest excuse.","Momentum is built one session at a time.",
+  "It never gets easier — you get stronger."
+];
+let quoteIdx=Math.floor(Date.now()/864e5)*7, quoteIv=null;
+function startQuotes(){ clearInterval(quoteIv); quoteIv=setInterval(()=>{ const el=$('#quoteTxt'); if(!el){ clearInterval(quoteIv); return; }
+  el.style.opacity=0; setTimeout(()=>{ quoteIdx++; el.textContent=QUOTES[quoteIdx%QUOTES.length]; el.style.opacity=1; },450); },9000); }
 
 /* =====================================================================
    BOOT
