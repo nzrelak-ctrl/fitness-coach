@@ -281,6 +281,9 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 .hstrip i.cur{outline:2px solid var(--ink)}
 .scrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .scrow:first-of-type{border-top:0}
+body.logging{padding-bottom:calc(178px + var(--safe-b))}
+body.logging::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(156px + var(--safe-b));background:var(--card);border-top:1px solid var(--line);z-index:9;pointer-events:none}
+body.logging #restbar{background:var(--card2)}
 </style>
 </head>
 <body>
@@ -798,7 +801,9 @@ const longDate=d=>new Date(d).toLocaleDateString(undefined,{weekday:'long',month
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2300); }
 function setVol(s,uni){ let v=(+s.w||0)*(+s.r||0); if(uni) v+=(+(s.wl??s.w)||0)*(+(s.rl??s.r)||0);
   for(const d of s.drops||[]) v+=(+d.w||0)*(+d.r||0)*(uni?2:1); return v; }
-const exVol=e=>{ const u=exInfo(e.name).uni; return e.sets.filter(s=>s.done!==false).reduce((a,s)=>a+setVol(s,u),0); };
+function isUni(e){ return e.uni!=null ? !!e.uni : (e.sets&&e.sets.length ? e.sets.some(s=>'wl' in s) : exInfo(e.name).uni); }
+const uniDefault=name=>(S.uniPref&&name in S.uniPref)?S.uniPref[name]:exInfo(name).uni;
+const exVol=e=>{ const u=isUni(e); return e.sets.filter(s=>s.done!==false).reduce((a,s)=>a+setVol(s,u),0); };
 const wVol=w=>w.exercises.reduce((a,e)=>a+exVol(e),0);
 const wSets=w=>w.exercises.reduce((a,e)=>a+e.sets.filter(s=>s.done!==false).length,0);
 const wMin=w=>w.end&&w.start?(w.end-w.start)/60000:0;
@@ -1076,6 +1081,7 @@ function render(){
   else if(tab==='habits') renderHabits(v);
   else if(tab==='stats') renderStats(v);
   else if(tab==='settings') renderSettings(v);
+  document.body.classList.toggle('logging', tab==='workout'&&!!S.active&&!sub);
   syncRestBar();
   if(S.track && !(tab==='workout'&&sub?.track)){ const pl=floating(`<div class="pill-ch" id="trackPill" style="bottom:calc(150px + var(--safe-b))"><span style="font-size:22px">${GPS_TYPES[S.track.type].icon}</span>
       <div class="grow"><div style="font-weight:700">${S.track.paused?'Paused':'Tracking'} ${S.track.type.toLowerCase()}</div><b class="sub small" style="font-weight:600">${(S.track.dist/MI).toFixed(2)} mi · ${mmss(trackMoving())}</b></div><span class="muted" style="font-size:22px">›</span></div>`);
@@ -1347,7 +1353,7 @@ function renderDetail(v,id){
   $('#share').onclick=()=>shareWorkout(w);
 }
 function setCards(e){
-  const uni=exInfo(e.name).uni, sets=e.sets.filter(s=>s.done!==false);
+  const uni=isUni(e), sets=e.sets.filter(s=>s.done!==false);
   return `<div class="excard"><div class="hd"><b>${esc(e.name)}</b><div class="row" style="gap:6px"><span class="sub">${sets.length} sets</span><button data-tips="${esc(e.name)}" class="chip" style="font-size:12.5px;padding:5px 10px">ⓘ</button></div></div>
     ${sets.map((s,i)=>`<div class="set"><span class="n">Set ${i+1}</span><div class="sides">
       ${uni?`<div class="v"><span class="side">R</span>${fw(s.w)}<small>lbs</small><span class="x">×</span>${s.r}<small>reps</small></div>
@@ -1418,8 +1424,8 @@ function startWorkout(rid){
   selDay=dkey(); logIdx=0; save(); go('workout');
 }
 function newExercise(name,tmpl){
-  const p=plan(name,tmpl), uni=exInfo(name).uni;
-  return { name, tmpl:tmpl?{lo:tmpl.lo,hi:tmpl.hi}:null, note:p.note, kind:p.kind,
+  const p=plan(name,tmpl), uni=uniDefault(name);
+  return { name, uni, tmpl:tmpl?{lo:tmpl.lo,hi:tmpl.hi}:null, note:p.note, kind:p.kind,
     sets:p.sets.map(s=>({w:s.w, r:'', tr:s.r, ...(uni?{wl:s.w, rl:''}:{}), done:false})) };
 }
 function routinesSheet(){
@@ -1548,8 +1554,11 @@ function renderLogger(v){
   $$('[data-dw]').forEach(i=>i.onchange=()=>{ const [a,b,c]=at(i.dataset.dw); A.exercises[a].sets[b].drops[c][i.dataset.k]=i.value===''?'':+i.value; save(); });
   $$('[data-ddel]').forEach(b=>b.onclick=()=>{ const [a,s,c]=at(b.dataset.ddel); A.exercises[a].sets[s].drops.splice(c,1); save(); render(); });
   $$('[data-add]').forEach(b=>b.onclick=()=>{ const e=A.exercises[+b.dataset.add], l=e.sets[e.sets.length-1]||{w:''};
-    e.sets.push({w:l.w, r:'', tr:l.tr||'', ...('wl' in l||exInfo(e.name).uni?{wl:l.w,rl:''}:{}), done:false}); save(); render(); });
+    e.sets.push({w:l.w, r:'', tr:l.tr||'', ...(isUni(e)?{wl:l.wl??l.w,rl:''}:{}), done:false}); save(); render(); });
   $$('[data-rmset]').forEach(b=>b.onclick=()=>{ const e=A.exercises[+b.dataset.rmset]; if(e.sets.length>1){ e.sets.pop(); save(); render(); } });
+  $$('[data-uni]').forEach(b=>b.onclick=()=>{ const e=A.exercises[+b.dataset.uni], on=!isUni(e); e.uni=on;
+    e.sets.forEach(s=>{ if(on){ if(!('wl' in s)){ s.wl=s.w; s.rl=s.r; } } else { for(const k of ['wl','rl','_lsync']) Reflect.deleteProperty(s,k); } });
+    (S.uniPref=S.uniPref||{})[e.name]=on; save(); render(); toast(on?`${e.name}: logging right & left separately`:`${e.name}: logging both sides together`); });
   $$('[data-rmex]').forEach(b=>b.onclick=()=>{ if(confirm('Remove this exercise from the workout?')){ A.exercises.splice(+b.dataset.rmex,1); save(); render(); } });
   $$('[data-mvex]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.mvex; if(i){ [A.exercises[i-1],A.exercises[i]]=[A.exercises[i],A.exercises[i-1]]; logIdx=i-1; save(); render(); } });
   $('#addEx').onclick=()=>pickExercise(n=>{ A.exercises.push(newExercise(n,null)); logIdx=A.exercises.length-1; save(); render(); });
@@ -1558,9 +1567,9 @@ function renderLogger(v){
   $('#finish').onclick=finishWorkout;
 }
 function loggerCard(e,ei){
-  const uni=exInfo(e.name).uni, prev=sessions(e.name)[0], ps=prev?prev.e.sets.filter(s=>s.done!==false):[];
+  const uni=isUni(e), prev=sessions(e.name)[0], ps=prev?prev.e.sets.filter(s=>s.done!==false):[];
   const inp=(f,i,val,ph)=>`<input type="number" inputmode="decimal" step="any" data-f="${f}" data-i="${ei}.${i}" value="${val??''}" placeholder="${ph??''}">`;
-  return `<div class="excard"><div class="hd"><b>${esc(e.name)}</b><div class="row" style="gap:4px"><button data-tips="${esc(e.name)}" class="chip" style="font-size:12.5px;padding:5px 10px">ⓘ Form</button>
+  return `<div class="excard"><div class="hd"><b>${esc(e.name)}</b><div class="row" style="gap:4px"><button data-uni="${ei}" class="chip ${uni?'on':''}" title="Switch between logging both sides together and right/left separately" style="font-size:12.5px;padding:5px 9px">${uni?'R / L':'Both'}</button><button data-tips="${esc(e.name)}" class="chip" style="font-size:12.5px;padding:5px 10px">ⓘ Form</button>
       ${ei?`<button data-mvex="${ei}" title="Move earlier" style="padding:5px 9px;background:transparent" class="muted">‹</button>`:''}<button data-rmex="${ei}" style="padding:5px 9px;background:transparent" class="muted">✕</button></div></div>
     ${e.note?`<div class="coachline"><span class="ic">${ICON.spark.replace('<svg','<svg width="16"')}</span><span>${esc(e.note)}</span></div>`:''}
     <div class="coachline" style="background:var(--card2)"><span class="ic" style="color:var(--ink2)">${S.exNotes[e.name]?'📝':'⚙︎'}</span><span>${esc(S.exNotes[e.name]||tipsFor(e.name).s[0])}</span></div>
@@ -1593,7 +1602,7 @@ function liveCoach(e, i, feel){
 }
 function finishWorkout(){
   const A=S.active; if(!A.exercises.some(e=>e.sets.some(s=>s.done))){ if(confirm('No sets are checked off. Discard this workout?')){ S.active=null; save(); render(); } return; }
-  const clean=A.exercises.map(e=>({name:e.name, sets:e.sets.filter(s=>s.done).map(s=>{ const o={w:+s.w||0,r:+s.r||0,done:true};
+  const clean=A.exercises.map(e=>({name:e.name, uni:isUni(e), sets:e.sets.filter(s=>s.done).map(s=>{ const o={w:+s.w||0,r:+s.r||0,done:true};
       if('wl' in s){ o.wl=+(s.wl===''?s.w:s.wl)||0; o.rl=+(s.rl===''?s.r:s.rl)||0; } if(s.feel) o.feel=s.feel; if(s.drops&&s.drops.length) o.drops=s.drops.filter(d=>d.r!=='').map(d=>({w:+d.w||0,r:+d.r||0})); return o; })})).filter(e=>e.sets.length);
   let w;
   if(A.editing){ w=S.workouts.find(x=>x.id===A.editing); Object.assign(w,{name:A.name, exercises:clean}); }
