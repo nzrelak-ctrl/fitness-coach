@@ -3245,8 +3245,26 @@ async function syncNow(manual){
   }catch(e){ setSyncCfg({err:'offline'}); if(manual) toast('Sync failed — are you online?'); }
   syncBusy=false; const st=$('#syncStat'); if(st) st.innerHTML=syncStatusHTML(); return true;
 }
+/* foods typed in on the computer dashboard wait in inbox.json in the data repo; the phone adds them and empties it */
+let inboxBusy=false;
+async function pullInbox(){
+  const c=syncCfg(); if(!c.token||!c.repo||inboxBusy||!navigator.onLine) return; inboxBusy=true;
+  try{
+    const g=await ghReq('/contents/inbox.json?t='+Date.now()); if(!g.ok) return;
+    const j=await g.json(), bin=atob(String(j.content||'').replace(/\s/g,'')), items=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0)))||'[]');
+    if(!items.length) return;
+    const seen=S.inboxSeen=S.inboxSeen||[]; let n=0;
+    items.forEach(it=>{ if(!it||!it.id||seen.includes(it.id)||!/^\d{4}-\d{2}-\d{2}$/.test(it.date||'')) return;
+      const {id,at,date,...e}=it; e.from='computer'; (S.food[date]=S.food[date]||[]).push(e); seen.push(id); n++; });
+    S.inboxSeen=seen.slice(-300);
+    const r=await ghReq('/contents/inbox.json',{method:'PUT', body:JSON.stringify({message:'Phone picked up foods', content:b64utf8('[]'), sha:j.sha})});
+    if(n){ save(); render(); toast(`${n} food${n===1?'':'s'} added from your computer`); }
+    else if(!r.ok) {}
+  }catch(e){} finally{ inboxBusy=false; }
+}
 function queueSync(){ if(!syncCfg().token) return; syncDirty=true; clearTimeout(syncT); syncT=setTimeout(()=>syncNow(false),45000); }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); if(!document.hidden) pullInbox(); });
+setTimeout(pullInbox,1500); setInterval(()=>{ if(!document.hidden) pullInbox(); },60000);
 function syncStatusHTML(){ const c=syncCfg(); if(!c.token) return '';
   const ago=c.last?Math.round((Date.now()-c.last)/60000):null;
   return `${c.err?`<span style="color:var(--yellow)">Last attempt failed (${esc(String(c.err))}). </span>`:''}${ago==null?'Not synced yet.':`Last synced ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}.`}`; }
