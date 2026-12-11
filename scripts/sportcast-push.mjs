@@ -62,7 +62,8 @@ if (rem) {
   if (rem.food) { const fh = (rem.foodHours || []).filter(h => dueNow(h)).pop(); // only the latest nutrition reminder if two are due at once
     if (fh !== undefined && !state.sent['rem-food-' + fh]) alerts.push({ key: 'rem-food-' + fh, payload: { type: 'reminder', kind: 'food' } }); }
 }
-if (TEST) alerts = alerts.length ? alerts : [{ key: 'test', title: '🏅 Sportcast test', body: 'Background alerts are working — nothing to report for your picks right now.' }];
+if (TEST) alerts = [...(alerts.filter(a => !a.payload).length ? alerts.filter(a => !a.payload) : [{ key: 'test', title: '🏅 Sportcast test', body: 'Background alerts are working — nothing to report for your picks right now.' }]),
+  { key: 'test-habits', payload: { type: 'reminder', kind: 'habits' } }, { key: 'test-food', payload: { type: 'reminder', kind: 'food' } }]; // the phone fills in the reminder text
 else alerts = alerts.filter(a => !state.sent[a.key]);
 
 webpush.setVapidDetails('mailto:sportcast-alerts@users.noreply.github.com', pub, priv);
