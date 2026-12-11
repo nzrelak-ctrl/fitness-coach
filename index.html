@@ -1306,7 +1306,7 @@ function renderHabits(v){
       else ctl=`<input type="number" inputmode="decimal" step="any" data-hn="${i}" value="${val??''}" placeholder="${h.unit}">`;
       return `<div class="hab"><div class="row" style="gap:12px"><div class="ic">${h.icon}</div>
         <div class="grow tap" data-he="${i}" style="min-width:0"><div class="nm">${esc(h.name)} ${hit?'<span class="green">✓</span>':''}</div>
-          <div class="sub small">${h.type==='check'?'Daily':`${h.lower?'Under':'Goal'} ${h.goal.toLocaleString()} ${esc(h.unit)}`}${st?` · <span class="orange">🔥 ${st}</span>`:''}</div></div>
+          <div class="sub small">${h.type==='check'?'Daily':`${h.lower?'Under':'Goal'} ${h.goal.toLocaleString()} ${esc(h.unit)}`}${h.id==='steps'&&(S.healthSteps||{})[habDay]!=null?' · <span style="color:#ff375f">♥</span> Apple Health':''}${st?` · <span class="orange">🔥 ${st}</span>`:''}</div></div>
         ${habEditMode?`<div class="row" style="gap:6px"><button data-hup="${i}" style="width:34px;height:34px;padding:0">↑</button><button class="hedit" data-hdel="${i}">✕</button></div>`:`<div class="ctl">${ctl}</div>`}</div>
         ${h.type!=='check'?`<div class="meter" style="margin-top:10px;height:6px"><i style="width:${Math.round(habitPart(h,habDay)*100)}%"></i></div>`:''}
         <div class="hdots">${dots}</div></div>`; }).join('')}
@@ -3425,6 +3425,19 @@ async function pullInbox(){
     else if(!r.ok) {}
   }catch(e){} finally{ inboxBusy=false; }
 }
+/* steps from Apple Health: an iPhone Shortcut writes {"YYYY-MM-DD": steps} to steps.json in the data repo;
+   the Steps habit takes those numbers (Health is the source of truth for days it reports). */
+let stepsPulled=0;
+async function pullSteps(force){ const c=syncCfg(); if(!c.token||!c.repo||!navigator.onLine||(!force&&Date.now()-stepsPulled<3e5)) return; stepsPulled=Date.now();
+  const h=S.habitDefs.find(x=>x.id==='steps'); if(!h) return;
+  try{ const g=await ghReq('/contents/steps.json?t='+Date.now()); if(!g.ok) return;
+    const j=await g.json(), m=JSON.parse(atob(String(j.content||'').replace(/\s/g,''))||'{}'), oldest=dkey(addDays(new Date(),-14)); let n=0;
+    S.healthSteps=S.healthSteps||{};
+    Object.entries(m).forEach(([d,v])=>{ v=Math.round(+v); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!(v>=0)||d<oldest||d>dkey()) return;
+      S.healthSteps[d]=v; if(+habVal(h,d)!==v){ S.habits[d]={...(S.habits[d]||{}),steps:v}; n++; } });
+    Object.keys(S.healthSteps).forEach(d=>{ if(d<oldest) delete S.healthSteps[d]; });
+    if(n){ save(); if(tab==='habits'||tab==='profile') render(); }
+  }catch(e){} }
 let healthPulled=0;
 async function pullHealth(){ const c=syncCfg(); if(!c.token||!c.repo||!navigator.onLine||Date.now()-healthPulled<6e5) return; healthPulled=Date.now();
   try{ const g=await ghReq('/contents/health-notes.json?t='+Date.now()); if(!g.ok) return;
@@ -3432,8 +3445,8 @@ async function pullHealth(){ const c=syncCfg(); if(!c.token||!c.repo||!navigator
     if(Array.isArray(list)&&JSON.stringify(list)!==JSON.stringify(S.healthRemote||[])){ S.healthRemote=list; localStorage.setItem(KEY, JSON.stringify(S)); if(tab==='habits') render(); }
   }catch(e){} }
 function queueSync(){ if(!syncCfg().token) return; syncDirty=true; clearTimeout(syncT); syncT=setTimeout(()=>syncNow(false),45000); }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); if(!document.hidden){ pullInbox(); pullHealth(); } });
-setTimeout(()=>{ pullInbox(); pullHealth(); },1500); setInterval(()=>{ if(!document.hidden){ pullInbox(); pullHealth(); } },60000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); if(!document.hidden){ pullInbox(); pullHealth(); pullSteps(true); } });
+setTimeout(()=>{ pullInbox(); pullHealth(); pullSteps(true); },1500); setInterval(()=>{ if(!document.hidden){ pullInbox(); pullHealth(); pullSteps(); } },60000);
 function syncStatusHTML(){ const c=syncCfg(); if(!c.token) return '';
   const ago=c.last?Math.round((Date.now()-c.last)/60000):null;
   return `${c.err?`<span style="color:var(--yellow)">Last attempt failed (${esc(String(c.err))}). </span>`:''}${ago==null?'Not synced yet.':`Last synced ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}.`}`; }

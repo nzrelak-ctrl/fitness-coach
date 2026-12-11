@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coach · steps from Apple Health</title><meta name="theme-color" content="#000000">
+<style>
+:root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--ink2:#9a9aa0;--blue:#3d8bff;--red:#ff375f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:580px;margin:0 auto}h1{font-size:28px;margin:6px 0 4px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin:26px 0 8px}
+p.lead{color:var(--ink2);margin:0 0 6px}a{color:var(--blue)}
+ol{list-style:none;padding:0;margin:0;counter-reset:s}ol>li{background:var(--card);border-radius:14px;padding:12px 14px 12px 50px;margin-bottom:8px;position:relative;counter-increment:s}
+ol>li::before{content:counter(s);position:absolute;left:12px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+ol>li b{display:block}ol>li span{color:var(--ink2)}i{color:#d6d6db}
+.copy{display:flex;gap:8px;align-items:center;background:#111;border-radius:10px;padding:8px 10px;margin-top:8px}
+.copy code{flex:1;font:12.5px ui-monospace,Menlo,monospace;word-break:break-all;color:#cfcfd4}
+.copy button{font:inherit;font-size:13px;font-weight:600;background:var(--blue);color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;flex-shrink:0}
+.copy button.ok{background:#34c84a}
+ul{margin:6px 0 0;padding-left:18px;color:var(--ink2)}
+.note{background:var(--card2);border-radius:12px;padding:12px 14px;color:var(--ink2);font-size:14px;margin-top:10px}
+.v{display:inline-block;background:#3d8bff33;color:#9cc3ff;border-radius:6px;padding:0 6px;font-size:14px}
+</style></head><body><main>
+<h1><span style="color:var(--red)">♥</span> Steps from Apple Health</h1>
+<p class="lead">Apple only lets native apps read Health, so a Shortcut on your iPhone reads today's and yesterday's steps and drops them where Coach can pick them up. Coach then fills in your Steps habit and marks it “♥ Apple Health”. One-time setup, about 10 minutes.</p>
+
+<h2>1 · A GitHub token the Shortcut can write with</h2>
+<ol>
+  <li><b>Open <a href="https://github.com/settings/personal-access-tokens/new">GitHub → new fine-grained token</a></b><span>Use a new token here, separate from the widget's read-only one.</span>
+    <ul><li>Name: <i>Coach steps shortcut</i> · Expiration: 1 year</li>
+      <li>Repository access: <i>Only select repositories</i> → <i>coach-data</i></li>
+      <li>Permissions → Repository → <i>Contents: Read and write</i></li>
+      <li>Generate, then copy it — you'll paste it in step 2.10</li></ul></li>
+</ol>
+
+<h2>2 · Build the “Coach steps” shortcut</h2>
+<p class="lead">Shortcuts app → <b>＋</b> → name it <i>Coach steps</i>. Add these actions in order (search for each name). Blue boxes are the result of an earlier action — tap the field and pick it from the bar above the keyboard.</p>
+<ol>
+  <li><b>Find Health Samples</b><span>Type: <i>Steps</i>. Add Filter → <i>Start Date</i> <i>is today</i>.</span></li>
+  <li><b>Calculate Statistics</b><span><i>Sum</i> of <span class="v">Health Samples</span>, then <b style="display:inline">Round Number</b> → Ones Place. Rename that result <i>Today steps</i> (tap it → Rename).</span></li>
+  <li><b>Find Health Samples (again)</b><span>Type: <i>Steps</i>. Filter: <i>Start Date</i> <i>is yesterday</i>.</span></li>
+  <li><b>Calculate Statistics, then Round Number</b><span>Sum of these samples, rounded. Rename the result <i>Yesterday steps</i>.</span></li>
+  <li><b>Format Date</b><span>Date: <i>Current Date</i>. Date Format: <i>Custom</i>, then paste:</span><div class="copy"><code>yyyy-MM-dd</code><button>Copy</button></div><span>Rename the result <i>Today</i>.</span></li>
+  <li><b>Adjust Date, then Format Date</b><span>Subtract 1 day from <i>Current Date</i>, then format it with the same custom <i>yyyy-MM-dd</i>. Rename the result <i>Yesterday</i>.</span></li>
+  <li><b>Text</b><span>Type this, putting the four blue results where shown:</span><div class="copy"><code>{"<span class="v">Yesterday</span>":<span class="v">Yesterday steps</span>,"<span class="v">Today</span>":<span class="v">Today steps</span>}</code></div></li>
+  <li><b>Base64 Encode</b><span>Input: <span class="v">Text</span>. Tap the arrow to show more → Line Breaks: <i>None</i>.</span></li>
+  <li><b>Get Contents of URL</b><span>URL:</span><div class="copy"><code>https://api.github.com/repos/nzrelak-ctrl/coach-data/contents/steps.json</code><button>Copy</button></div><span>Show More → Method <i>GET</i> → Headers: add the two below.</span></li>
+  <li><b>Headers</b> (use the same two in step 12)<span>Key <i>Authorization</i>, value <i>Bearer</i> + a space + your token:</span><div class="copy"><code>Bearer </code><button>Copy</button></div>
+    <span>Key <i>Accept</i>, value:</span><div class="copy"><code>application/vnd.github+json</code><button>Copy</button></div></li>
+  <li><b>Get Dictionary Value</b><span>Get <i>Value</i> for key <i>sha</i> in <span class="v">Contents of URL</span>.</span></li>
+  <li><b>Get Contents of URL (again)</b><span>Same URL and same two headers. Method <i>PUT</i>. Request Body: <i>JSON</i>, add three Text fields:</span>
+    <ul><li><i>message</i> → <code>Steps from Apple Health</code></li><li><i>content</i> → <span class="v">Base64 Encoded</span></li><li><i>sha</i> → <span class="v">Dictionary Value</span></li></ul></li>
+  <li><b>Run it once</b><span>Tap ▶. Allow Shortcuts to read <i>Steps</i> when asked. Open Coach → Habits: Steps should fill in with “♥ Apple Health” within a few seconds.</span></li>
+</ol>
+
+<h2>3 · Run it automatically</h2>
+<ol>
+  <li><b>Shortcuts → Automation → ＋ → Time of Day</b><span>Pick a time (e.g. 12:00 PM), Repeat <i>Daily</i>, choose <i>Run Immediately</i> → Next → pick <i>Coach steps</i>.</span></li>
+  <li><b>Add a few more times</b><span>e.g. 6:00 PM and 10:30 PM. The late one makes sure each day's final count lands; the shortcut also re-sends yesterday's total every run.</span></li>
+</ol>
+<div class="note">iPhone keeps Health data locked while the phone is locked, so a run at a time you're not using your phone can come back with no steps; times when you're usually on your phone work best, and you can always tap the shortcut yourself. Coach checks for new steps when you open it and every 5 minutes while it's open. Steps from Health replace anything typed into the Steps habit for that day. Your token stays inside the shortcut on your phone.</div>
+</main>
+<script>
+document.querySelectorAll('.copy button').forEach(b=>b.onclick=async()=>{ const t=b.previousElementSibling.textContent;
+  try{ await navigator.clipboard.writeText(t); }catch(_){ const r=document.createRange(); r.selectNodeContents(b.previousElementSibling); const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); }
+  const o=b.textContent; b.textContent='✓'; b.classList.add('ok'); setTimeout(()=>{ b.textContent=o; b.classList.remove('ok'); },1500); });
+</script>
+</body></html>
