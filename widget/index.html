@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Coach widget setup</title><meta name="theme-color" content="#000000">
+<style>
+:root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--ink2:#9a9aa0;--blue:#3d8bff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:560px;margin:0 auto}h1{font-size:30px;margin:6px 0 4px}p.lead{color:var(--ink2);margin:0 0 20px}
+ol{list-style:none;padding:0;margin:0;counter-reset:s}li{background:var(--card);border-radius:16px;padding:14px 16px 14px 54px;margin-bottom:10px;position:relative;counter-increment:s}
+li::before{content:counter(s);position:absolute;left:14px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}
+li b{display:block;font-size:17px;margin-bottom:3px}li span,li small{color:var(--ink2)}a{color:var(--blue)}
+button{font:inherit;font-weight:600;background:var(--blue);color:#fff;border:0;border-radius:12px;padding:12px 16px;margin-top:10px;width:100%;cursor:pointer}
+button.ok{background:#34c84a}ul{margin:6px 0 0;padding-left:18px;color:var(--ink2)}ul li{background:none;padding:0;margin:2px 0;counter-increment:none}ul li::before{display:none}
+.note{background:var(--card2);border-radius:12px;padding:12px 14px;color:var(--ink2);font-size:14px;margin-top:16px}
+details{margin-top:10px}summary{color:var(--blue);cursor:pointer}pre{white-space:pre-wrap;word-break:break-all;font-size:11px;background:#111;border-radius:10px;padding:10px;max-height:240px;overflow:auto;color:#cfcfd4}
+</style></head><body><main>
+<h1>Coach widget</h1>
+<p class="lead">Calories and protein left, habits, workouts this week and the health check-in on your home screen. Takes about 5 minutes.</p>
+<ol>
+  <li><b>Get Scriptable</b><span>Free app that runs home-screen widgets.</span><br><a href="https://apps.apple.com/app/scriptable/id1405459188">Open in the App Store</a></li>
+  <li><b>Make a read-only GitHub token</b><span>So the widget can read the data Coach syncs to your private repo.</span>
+    <ul><li>Open <a href="https://github.com/settings/personal-access-tokens/new">GitHub → new fine-grained token</a> and sign in</li>
+      <li>Name: <i>Coach widget</i> · Expiration: 1 year</li>
+      <li>Repository access: <i>Only select repositories</i> → <i>coach-data</i></li>
+      <li>Permissions → Repository → <i>Contents: Read-only</i></li>
+      <li>Generate, then copy the token</li></ul></li>
+  <li><b>Copy the widget script</b><button id="copy">Copy script</button>
+    <details><summary>Or select it by hand</summary><pre id="src">Loading…</pre></details></li>
+  <li><b>Paste it into Scriptable</b><span>Open Scriptable → tap <b style="display:inline">＋</b> → paste → tap the title at the top and rename it <i>Coach</i> → Done.</span></li>
+  <li><b>Run it once</b><span>Tap the Coach script. Paste your token when asked and tap Save; it's stored in this phone's Keychain. Then pick a preview size to check it.</span></li>
+  <li><b>Add the widget</b><span>Long-press the home screen → Edit → Add Widget → Scriptable → pick small, medium or large → Add. Tap the new widget while still editing → Script: <i>Coach</i> → When Interacting: <i>Run Script</i>.</span></li>
+</ol>
+<div class="note">The widget shows what your phone last synced (it updates about every 15–30 minutes, when iOS allows). Apple doesn't let a widget open a home-screen web app, so a tap just refreshes it — open Coach from its own icon. To change the token later, run the script in Scriptable and choose <i>Replace GitHub token</i>.</div>
+</main>
+<script>
+let src='';
+fetch('coach-widget.js',{cache:'no-cache'}).then(r=>r.text()).then(t=>{ src=t; document.getElementById('src').textContent=t; }).catch(()=>{ document.getElementById('src').textContent='Couldn\'t load the script — check your connection.'; });
+document.getElementById('copy').onclick=async e=>{ const b=e.currentTarget; if(!src) return;
+  try{ await navigator.clipboard.writeText(src); }catch(_){ const r=document.createRange(); r.selectNodeContents(document.getElementById('src')); document.querySelector('details').open=true; const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); }
+  b.textContent='✓ Copied — now open Scriptable'; b.classList.add('ok'); };
+</script>
+</body></html>
