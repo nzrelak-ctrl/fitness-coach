@@ -321,6 +321,45 @@ body.logging #restbar{background:var(--card2)}
 .lb-pager::-webkit-scrollbar{display:none}
 .lb-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-width:0}
 .lb-p img{max-width:100%;max-height:100%;object-fit:contain}
+/* food search */
+.fsearch{display:flex;gap:8px;margin:12px 0 8px}
+.fsearch input{font-size:17px;padding:12px 14px;border-radius:14px}
+.fsearch button{width:48px;flex-shrink:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px}
+.mealsel{width:auto;padding:8px 10px;font-weight:600;font-size:15px}
+.fsec{display:flex;justify-content:space-between;align-items:baseline;margin:16px 4px 2px}
+.frow{display:flex;align-items:center;gap:10px;padding:10px 2px 10px 4px;border-top:1px solid var(--line);cursor:pointer}
+.fsec+.frow{border-top:0}
+.frow:active{background:var(--card)}
+.frow .fn{font-weight:550;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fk{text-align:right;flex-shrink:0} .fk b{display:block;font-size:16px} .fk span{font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.fplus{width:36px;height:36px;padding:0;border-radius:50%;background:rgba(var(--green-rgb),.16);color:var(--green);font-size:20px;flex-shrink:0}
+.fplus.on{background:var(--green);color:var(--green-ink)}
+#fadded:not(:empty){position:sticky;bottom:0;margin:12px -18px 0;padding:12px 18px;background:#151618;border-top:1px solid var(--line);z-index:2}
+.fadded{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.step input{-moz-appearance:textfield} .step input::-webkit-inner-spin-button,.step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fdcal{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.msplit{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--card3);margin:12px 0}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:48px;height:48px;padding:0;font-size:24px;flex-shrink:0}
+.step input{text-align:center;font-size:22px;font-weight:700}
+.scanbox{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scanbox video{width:100%;height:100%;object-fit:cover;display:block}
+.scanbox i{position:absolute;left:12%;right:12%;top:50%;height:2px;background:var(--red);box-shadow:0 0 12px var(--red)}
+/* sleep timer */
+.sleepcard.on{background:linear-gradient(180deg,rgba(139,123,216,.22),rgba(139,123,216,.06)),var(--card);border-color:#5b4f99}
+.sltime{font-size:46px;font-weight:800;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.slbtn{margin-top:12px;background:#2c2648;color:#d9d1ff;font-weight:700;font-size:18px;padding:18px}
+.slbtn.wake{background:var(--yellow);color:#2b2200;margin-top:0}
+.slbars{display:flex;gap:6px;align-items:flex-end;margin-top:14px;height:98px}
+.slbars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.slbars i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:#3d3566}
+.slbars i.ok{background:#8b7bd8}
+.slbars b{font-size:11px;color:var(--ink2);font-weight:600;min-height:13px}
+.slbars span{font-size:11px;color:var(--muted)}
+.slq{display:flex;gap:6px}
+.slq button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11.5px;color:var(--ink2)}
+.slq button span{font-size:24px}
+.slq button.on{background:#3d3566;color:#fff;box-shadow:inset 0 0 0 2px #8b7bd8}
 </style>
 </head>
 <body>
@@ -797,7 +836,7 @@ function seedState(){
     carry:{ freq:3.2, workouts:249, volume:7400000-102426, minutes:14*1440+52-186, xp:96*400+300-workouts.reduce((a,w)=>a+100+2*w.exercises.reduce((n,e)=>n+e.sets.length,0),0) },
     active:null, habits:{}, weights:{}, food:{}, recentFoods:[],
     nutrition:{ cal:3580, p:147, f:99, c:525, lastCheckin:null, log:[] },
-    customEx:{}, exNotes:{}, restDays:[], plans:[],
+    customEx:{}, exNotes:{}, restDays:[], plans:[], sleep:{active:null, log:[]},
     habitDefs:[
       {id:'reading', name:'Reading', icon:'📖', type:'count', goal:20, unit:'min', step:5},
       {id:'water', name:'Water', icon:'💧', type:'count', goal:8, unit:'glasses', step:1},
@@ -1247,6 +1286,7 @@ function renderHabits(v){
     <div class="card" style="margin-top:14px"><div class="row" style="gap:16px"><div style="position:relative;width:76px;height:76px">${ring(D.total?D.done/D.total:0,76,8)}
       <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700">${D.total?Math.round(D.done/D.total*100):0}%</div></div>
       <div><div style="font-size:20px;font-weight:600">${D.done} of ${D.total} done</div><div class="sub small">${habDay===today?'Today':parseKey(habDay).toLocaleDateString(undefined,{weekday:'long'})} · tap a habit's name to edit it</div></div></div></div>
+    ${sleepCardHTML()}
     ${fut?'<div class="empty">Future day — come back then.</div>':S.habitDefs.map((h,i)=>{ const val=habVal(h,habDay), hit=habitHit(h,habDay), st=habitStreak(h);
       const dots=[...Array(7)].map((_,j)=>{ const k=dkey(addDays(parseKey(habDay),j-6)); return `<i class="${habitHit(h,k)?'on':habitPart(h,k)>0?'p':''}"></i>`; }).join('');
       let ctl;
@@ -1270,6 +1310,7 @@ function renderHabits(v){
   $$('[data-hm]').forEach(b=>b.onclick=()=>{ const h=S.habitDefs[+b.dataset.hm]; setHabit(h.id,Math.max(0,(+habVal(h,habDay)||0)+(+b.dataset.dir)*(h.step||1)),habDay); render(); });
   $$('[data-hn]').forEach(i=>i.onchange=()=>{ const h=S.habitDefs[+i.dataset.hn], x=parseFloat(i.value); setHabit(h.id,isNaN(x)?null:x,habDay); render(); });
   $$('[data-he]').forEach(el=>el.onclick=()=>habitEdit(+el.dataset.he));
+  bindSleepCard();
 }
 function habitEdit(i){
   const isNew=i==null, h=isNew?{id:'h_'+uid(),name:'',icon:'⭐',type:'check',goal:1,unit:'',step:1}:{...S.habitDefs[i]};
@@ -1796,8 +1837,8 @@ function renderNutrition(v){
     <h2 style="font-size:24px;margin-bottom:12px">Meals</h2>
     ${MEALS.map(m=>{ const its=items.map((f,i)=>({...f,i})).filter(f=>f.meal===m), kc=its.reduce((a,f)=>a+f.cal*f.q,0);
       return `<div class="card"><div class="row between"><div class="row"><span style="width:46px;height:46px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:20px">${{Breakfast:'🍳',Lunch:'🥪',Dinner:'🍽️',Snacks:'🍎'}[m]}</span><h2>${m}</h2></div><span class="sub">${kc?Math.round(kc)+' cal':''}</span></div>
-        ${its.length?`<div style="margin-top:10px">${its.map(f=>`<div class="food"><div class="grow"><div style="font-weight:500">${esc(f.name)}${f.q!==1?` <span class="sub">×${f.q}</span>`:''}</div>
-          <div class="sub small">${Math.round(f.cal*f.q)} cal · P ${Math.round(f.p*f.q)} · F ${Math.round(f.f*f.q)} · C ${Math.round(f.c*f.q)}</div></div><button data-fdel="${f.i}" style="padding:6px 10px;background:transparent" class="muted">✕</button></div>`).join('')}</div>`:''}
+        ${its.length?`<div style="margin-top:10px">${its.map(f=>`<div class="food"><div class="grow tap" data-fedit="${f.i}" style="min-width:0"><div style="font-weight:500">${esc(f.name)}</div>
+          <div class="sub small">${f.serv?esc(amtTxt(f.q,f.serv))+' · ':f.q!==1?'×'+fq(f.q)+' · ':''}${Math.round(f.cal*f.q)} cal · P ${Math.round(f.p*f.q)} · F ${Math.round(f.f*f.q)} · C ${Math.round(f.c*f.q)}</div></div><button data-fdel="${f.i}" style="padding:6px 10px;background:transparent" class="muted">✕</button></div>`).join('')}</div>`:''}
         <button class="block" data-add="${m}" style="margin-top:12px;border-radius:16px;font-size:16px;padding:14px">＋ Add ${m.toLowerCase()}</button></div>`; }).join('')}
     <div style="height:70px"></div>`;
   floating(`<div class="fab"><button class="btn-green" id="addMeal">Add Meal</button></div>`);
@@ -1805,79 +1846,275 @@ function renderNutrition(v){
   $('#addMeal').onclick=()=>foodSheet(guessMeal());
   $$('[data-add]').forEach(b=>b.onclick=()=>foodSheet(b.dataset.add));
   $$('[data-fdel]').forEach(b=>b.onclick=()=>{ S.food[nutDay].splice(+b.dataset.fdel,1); save(); render(); });
+  $$('[data-fedit]').forEach(el=>el.onclick=()=>editFoodSheet(nutDay,+el.dataset.fedit));
   $('#planB').onclick=planSheet; $('#wB').onclick=weightSheet;
 }
 function guessMeal(){ const h=new Date().getHours(); return h<11?'Breakfast':h<15?'Lunch':h<20?'Dinner':'Snacks'; }
 /* restaurant menus: restaurants.json (per-serving nutrition from fastfoodnutrition.org, built Nov 2026) */
 let REST=null;
 async function loadRestaurants(){ if(REST) return REST; try{ REST=await (await fetch('restaurants.json')).json(); }catch(e){ REST={}; } return REST; }
-/* online search: USDA FoodData Central (branded + restaurant foods). Free key from api.data.gov raises the limit. */
-async function fdcSearch(q){
-  const key=S.settings.fdcKey||'DEMO_KEY';
-  const url=`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(key)}&pageSize=25&query=${encodeURIComponent(q)}&dataType=${encodeURIComponent('Branded,Survey (FNDDS),SR Legacy')}`;
-  const r=await fetch(url); if(r.status===429) throw new Error('limit'); if(!r.ok) throw new Error('http');
-  const d=await r.json();
-  return (d.foods||[]).map(f=>{ const n=id=>{ const x=(f.foodNutrients||[]).find(z=>z.nutrientId===id); return x?x.value:0; };
-    let kcal=n(1008)||n(2047)||n(2048); const per100={cal:kcal,p:n(1003),f:n(1004),c:n(1005)};
-    const g=(f.servingSize&&/^(g|grm|ml|mlt)$/i.test(f.servingSizeUnit||''))?+f.servingSize:null;
-    const brand=f.brandName||f.brandOwner||'';
-    return { name:(brand?brand.replace(/\b\w/g,ch=>ch.toUpperCase()).replace(/\B\w+/g,w=>w.toLowerCase())+' · ':'')+f.description.toLowerCase().replace(/(^|[\s,(])\w/g,ch=>ch.toUpperCase()),
-      per100, g, serv:f.householdServingFullText||'', cat:f.foodCategory||f.dataType };
-  }).filter(f=>f.per100.cal>0);
+/* =====================================================================
+   FOOD SEARCH — one search box over your history, common foods, branded
+   products (USDA FoodData Central) and restaurant menus; a food page with
+   a serving picker and live macros; barcode scanning.
+   A food is {name, brand, src, units:[{l:label, g:grams|null, k:{cal,p,f,c} per 1 unit}], u:unit index, q:amount}.
+   ===================================================================== */
+const OZ=28.3495;
+const sentence=s=>{ s=String(s||'').trim().replace(/\s+/g,' ').toLowerCase(); return s.charAt(0).toUpperCase()+s.slice(1); };
+const titleCase=s=>String(s||'').trim().toLowerCase().replace(/(^|[\s&\-/(.])\w/g,c=>c.toUpperCase());
+const fq=n=>String(+(+n).toFixed(2));
+const amtTxt=(q,l)=>l==='g'?`${fq(q)} g`:l==='oz'?`${fq(q)} oz`:+q===1?l:`${fq(q)} × ${l}`;
+const hasOwnKey=()=>!!S.settings.fdcKey;
+function gramFood({name,brand='',src,pg,serv=[],gtin}){ // pg: nutrition per gram; serv: [{l,g}] real servings
+  const units=[...serv,{l:'g',g:1},{l:'oz',g:OZ}].map(u=>({l:u.l, g:u.g, k:{cal:pg.cal*u.g, p:pg.p*u.g, f:pg.f*u.g, c:pg.c*u.g}}));
+  const u=serv.length?0:units.length-2;
+  return {name, brand, src, units, u, q:serv.length?1:100, gtin};
 }
-function foodSheet(meal){
-  const m=sheet(`<h2>Add to ${meal.toLowerCase()}</h2>
-    <div class="seg" id="fs"><button data-s="recent">Recent</button><button data-s="rest">Restaurants</button><button data-s="foods">Foods</button><button data-s="online">Online</button><button data-s="custom">Custom</button></div>
-    <div id="fbody"></div>`, m=>{
-    const add=(f,q=1)=>{ (S.food[nutDay]=S.food[nutDay]||[]).push({meal,name:f.name,cal:+f.cal,p:+f.p,f:+f.f,c:+f.c,q});
-      S.recentFoods=[{name:f.name,serv:f.serv||'',cal:+f.cal,p:+f.p,f:+f.f,c:+f.c},...S.recentFoods.filter(r=>r.name!==f.name)].slice(0,40); save(); m.remove(); toast(`${f.name} added`); render(); };
-    const row=(f,i)=>`<div class="food"><div class="grow" style="min-width:0"><div style="font-weight:500">${esc(f.name)}</div><div class="sub small">${f.serv?esc(f.serv)+' · ':''}${Math.round(f.cal)} cal · P ${Math.round(f.p)} · F ${Math.round(f.f)} · C ${Math.round(f.c)}</div></div>
-       <input type="number" step="0.25" value="1" data-q="${i}" style="width:58px;text-align:center;padding:8px 4px"><button class="btn-green" data-pick="${i}" style="padding:8px 12px">Add</button></div>`;
-    let list=[];
-    const body=m.querySelector('#fbody');
-    const bind=()=>body.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.pick; add(list[i], +body.querySelector(`[data-q="${i}"]`).value||1); });
-    const show=async s=>{ m.querySelectorAll('#fs button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
-      if(s==='recent'){ list=S.recentFoods; body.innerHTML=list.length?list.map(row).join(''):'<div class="empty">Foods you add show up here for one-tap logging.</div>'; bind(); }
-      if(s==='foods'){ body.innerHTML=`<input id="fq" placeholder="Search basic foods" style="margin:10px 0 6px"><div id="fl"></div>`;
-        const draw=()=>{ const q=body.querySelector('#fq').value.toLowerCase(); list=FOODS.filter(f=>f[0].toLowerCase().includes(q)).map(f=>({name:f[0],serv:f[1],cal:f[2],p:f[3],f:f[4],c:f[5]}));
-          body.querySelector('#fl').innerHTML=list.map(row).join(''); bind(); }; body.querySelector('#fq').oninput=draw; draw(); }
-      if(s==='rest'){ body.innerHTML='<div class="empty">Loading menus…</div>'; const R=await loadRestaurants(), chains=Object.keys(R).sort((a,b)=>a.localeCompare(b));
-        if(!chains.length){ body.innerHTML='<div class="empty">Restaurant menus need one online launch to download.</div>'; return; }
-        let chain=S.lastChain&&R[S.lastChain]?S.lastChain:'';
-        body.innerHTML=`<select id="rsel" style="margin:10px 0 8px;font-size:16px;font-weight:600"><option value="">Choose a restaurant…</option>${chains.map(c=>`<option ${c===chain?'selected':''}>${esc(c)}</option>`).join('')}</select>
-          <input id="rq" style="margin-bottom:6px"><div id="rl"></div>
-          <div class="sub small" style="margin-top:10px">Values per menu item from fastfoodnutrition.org; chains change recipes, so treat them as close estimates.</div>`;
-        const draw=()=>{ const q=body.querySelector('#rq').value.toLowerCase().trim(), words=q.split(/\s+/).filter(Boolean);
-          body.querySelector('#rq').placeholder=chain?`Search the ${chain} menu`:'…or search every restaurant';
-          const pool=chain?R[chain].map(i=>({...i,chain})):Object.entries(R).flatMap(([c,its])=>its.map(i=>({...i,chain:c})));
-          const hits=words.length?pool.filter(i=>words.every(w=>((chain?'':i.chain+' ')+i.n).toLowerCase().includes(w))).slice(0,80):(chain?pool:[]);
-          list=hits.map(i=>({name:`${i.chain} · ${i.n}`, serv:i.s, cal:i.cal, p:i.p, f:i.f, c:i.c}));
-          body.querySelector('#rl').innerHTML=chain&&!words.length?`<div class="sub small" style="margin:4px 0 2px">${list.length} items</div>`+list.map(row).join('').replaceAll(`${esc(chain)} · `,'')
-            :list.length?list.map(row).join(''):(words.length?'<div class="empty">No match — try the Online tab.</div>':'<div class="empty">Pick a restaurant to see its menu.</div>');
-          bind(); };
-        body.querySelector('#rsel').onchange=e=>{ chain=e.target.value; S.lastChain=chain; save(); body.querySelector('#rq').value=''; draw(); };
-        body.querySelector('#rq').oninput=draw; draw(); }
-      if(s==='online'){ body.innerHTML=`<div class="row" style="margin:10px 0 6px"><input id="oq" placeholder="Any food, brand or restaurant item" enterkeyhint="search"><button class="btn-green" id="ogo">Search</button></div>
-          <div class="sub small">Searches the USDA FoodData Central database (packaged brands + restaurant foods). Needs internet.</div><div id="ol"></div>`;
-        const go=async()=>{ const q=body.querySelector('#oq').value.trim(); if(!q) return; const ol=body.querySelector('#ol'); ol.innerHTML='<div class="empty">Searching…</div>';
-          let res; try{ res=await fdcSearch(q); }catch(e){ ol.innerHTML=`<div class="empty">${e.message==='limit'?'Hourly search limit reached. Add a free API key in Settings → Nutrition to search more.':'Couldn\'t reach the food database — are you online?'}</div>`; return; }
-          if(!res.length){ ol.innerHTML='<div class="empty">No results.</div>'; return; }
-          ol.innerHTML=res.map((f,i)=>`<div class="food"><div class="grow" style="min-width:0"><div style="font-weight:500">${esc(f.name)}</div>
-              <div class="sub small">${esc(f.cat)} · per 100 g: ${Math.round(f.per100.cal)} cal · P ${Math.round(f.per100.p)} · F ${Math.round(f.per100.f)} · C ${Math.round(f.per100.c)}${f.serv?` · serving ${esc(f.serv)}`:''}</div></div>
-              <input type="number" value="${f.g||100}" data-og="${i}" style="width:66px;text-align:center;padding:8px 4px"><span class="sub small">g</span><button class="btn-green" data-op="${i}" style="padding:8px 12px">Add</button></div>`).join('');
-          ol.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>{ const f=res[+b.dataset.op], g=+ol.querySelector(`[data-og="${b.dataset.op}"]`).value||100, k=g/100;
-            add({name:f.name, serv:`${g} g`, cal:Math.round(f.per100.cal*k), p:+(f.per100.p*k).toFixed(1), f:+(f.per100.f*k).toFixed(1), c:+(f.per100.c*k).toFixed(1)}); }); };
-        body.querySelector('#ogo').onclick=go; body.querySelector('#oq').onkeydown=e=>{ if(e.key==='Enter') go(); }; }
-      if(s==='custom'){ body.innerHTML=`<div style="height:10px"></div><label class="f"><span>Food name</span><input id="cn" placeholder="e.g. Local diner burger"></label>
-          <div class="row"><label class="f grow"><span>Calories</span><input type="number" id="ccal" inputmode="numeric"></label><label class="f grow"><span>Protein g</span><input type="number" id="cp" inputmode="decimal"></label></div>
-          <div class="row"><label class="f grow"><span>Fat g</span><input type="number" id="cf" inputmode="decimal"></label><label class="f grow"><span>Carbs g</span><input type="number" id="cc" inputmode="decimal"></label></div>
-          <button class="block btn-green" id="cadd">Add</button>`;
-        body.querySelector('#cadd').onclick=()=>{ const n=body.querySelector('#cn').value.trim()||'Quick add', cal=+body.querySelector('#ccal').value||0,
-          p=+body.querySelector('#cp').value||0, f=+body.querySelector('#cf').value||0, c=+body.querySelector('#cc').value||0;
-          add({name:n, cal:cal||Math.round(p*4+c*4+f*9), p,f,c}); }; }
-    };
-    m.querySelectorAll('#fs button').forEach(b=>b.onclick=()=>show(b.dataset.s));
-    show(S.recentFoods.length?'recent':'rest');
+const servingFood=(name,brand,src,serv,k)=>({name, brand, src, units:[{l:serv||'1 serving', g:null, k}], u:0, q:1});
+const foodNut=f=>{ const k=f.units[f.u].k, q=+f.q||0; return {cal:k.cal*q, p:k.p*q, f:k.f*q, c:k.c*q}; };
+const r3=x=>Math.round(x*1000)/1000;
+const compactFood=f=>({name:f.name, brand:f.brand||'', src:f.src, units:f.units.map(u=>({l:u.l, g:u.g, k:{cal:r3(u.k.cal),p:r3(u.k.p),f:r3(u.k.f),c:r3(u.k.c)}})), u:f.u, q:+f.q});
+const foodKey=f=>(f.brand||'')+'|'+f.name;
+function asFood(r){ return r.units?{...r, units:r.units.map(u=>({...u, k:{...u.k}}))}:servingFood(r.name,'','recent',r.serv,{cal:+r.cal,p:+r.p,f:+r.f,c:+r.c}); }
+function entryFood(e){ // a logged entry back into an editable food
+  if(e.food){ const f=asFood(e.food); const u=f.units.findIndex(x=>x.l===e.serv); f.u=u>=0?u:f.u; f.q=e.q; return f; }
+  const f=servingFood(e.name,'','log',e.serv,{cal:+e.cal,p:+e.p,f:+e.f,c:+e.c}); f.q=e.q; return f;
+}
+function entryFrom(f,meal){ const un=f.units[f.u];
+  return {meal, name:f.name, cal:r3(un.k.cal), p:r3(un.k.p), f:r3(un.k.f), c:r3(un.k.c), q:+f.q, serv:un.l, food:compactFood(f)}; }
+function rememberFood(f){ const k=foodKey(f), prev=S.recentFoods.find(r=>r.units&&foodKey(r)===k);
+  S.recentFoods=[{...compactFood(f), n:(prev&&prev.n||0)+1}, ...S.recentFoods.filter(r=>(r.units?foodKey(r):'|'+r.name)!==k)].slice(0,60); }
+function logFood(f,meal,day=nutDay){ const e=entryFrom(f,meal); (S.food[day]=S.food[day]||[]).push(e); rememberFood(f); save(); return e; }
+function rankFoods(list,q){ const w=q.toLowerCase().split(/\s+/).filter(Boolean); if(!w.length) return list;
+  const stem=s=>s.replace(/(es|s)$/,'');
+  const sc=f=>{ const nm=f.name.toLowerCase(), first=nm.split(/[\s,]/)[0]; let s=0;
+    w.forEach(x=>{ if(nm.includes(x)) s+=10; });
+    if(stem(first)===stem(w[0])) s+=8; else if(nm.startsWith(w[0])) s+=5;
+    if(f.src==='basic') s+=4;
+    if(/\braw\b/.test(nm)&&!w.includes('raw')&&!/\b(meat|chicken|beef|pork|fish|egg)/.test(nm)) s+=1;
+    return s-nm.length/14-(nm.match(/,/g)||[]).length*1.5; };
+  return list.map(f=>[sc(f),f]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]); }
+
+/* ---------- USDA FoodData Central ---------- */
+const FDC_CACHE={};
+function fdcFood(f){
+  const n=id=>{ const x=(f.foodNutrients||[]).find(z=>z.nutrientId===id); return x?+x.value||0:0; };
+  const P=n(1003), F=n(1004), C=n(1005), kcal=n(1008)||n(2047)||n(2048)||(P*4+C*4+F*9);
+  if(!kcal) return null;
+  const pg={cal:kcal/100, p:P/100, f:F/100, c:C/100}, serv=[];
+  if(f.dataType==='Branded'){ const g=f.servingSize&&/^(g|grm|ml|mlt)$/i.test(f.servingSizeUnit||'')?+f.servingSize:null, ml=/^ml/i.test(f.servingSizeUnit||'');
+    if(g) serv.push({l:f.householdServingFullText?`${sentence(f.householdServingFullText).toLowerCase()} (${fq(g)} ${ml?'ml':'g'})`:`1 serving (${fq(g)} ${ml?'ml':'g'})`, g}); }
+  else (f.foodMeasures||[]).filter(m=>m.gramWeight>0&&m.disseminationText&&!/quantity not specified/i.test(m.disseminationText))
+    .sort((a,b)=>(a.rank||99)-(b.rank||99)).slice(0,6).forEach(m=>serv.push({l:m.disseminationText.replace(/\s+/g,' ').trim(), g:+m.gramWeight}));
+  return gramFood({name:sentence(f.description), brand:f.dataType==='Branded'?titleCase(f.brandName||f.brandOwner||''):'', src:f.dataType==='Branded'?'usda-b':'usda', pg, serv, gtin:f.gtinUpc});
+}
+async function fdcQuery(q,types,size){
+  const ck=types+'|'+size+'|'+q; if(FDC_CACHE[ck]) return FDC_CACHE[ck];
+  const url=`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${encodeURIComponent(S.settings.fdcKey||'DEMO_KEY')}&query=${encodeURIComponent(q)}&pageSize=${size}&dataType=${encodeURIComponent(types)}&requireAllWords=true`;
+  const r=await fetch(url); if(r.status===429) throw new Error('limit'); if(r.status===403) throw new Error('key'); if(!r.ok) throw new Error('http');
+  const d=await r.json(); return FDC_CACHE[ck]=(d.foods||[]).map(fdcFood).filter(Boolean);
+}
+async function onlineSearch(q){
+  const [c,b]=await Promise.allSettled([fdcQuery(q,'Foundation,SR Legacy,Survey (FNDDS)',20), fdcQuery(q,'Branded',30)]);
+  if(c.status==='rejected'&&b.status==='rejected') throw c.reason;
+  const seen=new Set(), branded=(b.value||[]).filter(f=>{ const k=foodKey(f)+'|'+Math.round(f.units[0].k.cal); if(seen.has(k)) return false; seen.add(k); return true; });
+  return {common:c.value||[], branded:rankFoods(branded,q)};
+}
+
+/* ---------- barcodes: USDA branded foods, then Open Food Facts ---------- */
+function offFood(p){ const nm=p.nutriments||{}, kcal=nm['energy-kcal_100g']!=null?+nm['energy-kcal_100g']:nm.energy_100g!=null?nm.energy_100g/4.184:null;
+  if(kcal==null||isNaN(kcal)) return null;
+  const sg=+p.serving_quantity>0?+p.serving_quantity:null;
+  return gramFood({name:sentence(p.product_name||'Scanned food'), brand:titleCase(String(p.brands||'').split(',')[0]), src:'off',
+    pg:{cal:kcal/100, p:(+nm.proteins_100g||0)/100, f:(+nm.fat_100g||0)/100, c:(+nm.carbohydrates_100g||0)/100},
+    serv:sg?[{l:`1 serving (${p.serving_size||fq(sg)+' g'})`, g:sg}]:[]}); }
+async function barcodeLookup(code){
+  code=String(code).replace(/\D/g,''); if(code.length<6) return null; const bare=code.replace(/^0+/,'');
+  try{ const r=await fdcQuery(code,'Branded',5); const hit=r.find(f=>String(f.gtin||'').replace(/^0+/,'')===bare)||(r.length===1?r[0]:null); if(hit) return hit; }catch(e){}
+  try{ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`);
+    const d=await r.json(); if(d&&d.status===1&&d.product) return offFood(d.product); }catch(e){}
+  return null;
+}
+const BARCODE_SVG='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>';
+function scanBarcode(onCode){
+  let stream=null, timer=null, reader=null, done=false;
+  const stop=()=>{ done=true; clearInterval(timer); try{ reader&&reader.reset(); }catch(e){} stream&&stream.getTracks().forEach(t=>t.stop()); };
+  const sm=sheet(`<h2>Scan a barcode</h2><div class="scanbox"><video id="scv" playsinline muted autoplay></video><i></i></div>
+    <div class="sub small" id="scMsg" style="margin:8px 4px 0">Starting the camera…</div>
+    <div class="row" style="margin-top:12px"><input id="scCode" inputmode="numeric" placeholder="…or type the barcode number"><button class="btn-green" id="scGo">Look up</button></div>`, m=>{
+    const v=m.querySelector('#scv'), msg=t=>{ const el=m.querySelector('#scMsg'); if(el) el.textContent=t; };
+    const found=code=>{ if(done) return; stop(); navigator.vibrate&&navigator.vibrate(80); m.remove(); onCode(code); };
+    m.querySelector('#scGo').onclick=()=>{ const c=m.querySelector('#scCode').value.replace(/\D/g,''); if(c.length>=6) found(c); else toast('Type the full barcode number'); };
+    // stop the camera however the sheet closes
+    const watch=setInterval(()=>{ if(!document.body.contains(m)){ clearInterval(watch); stop(); } },400);
+    (async()=>{
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg('No camera access here — type the number instead.'); return; }
+      if('BarcodeDetector' in window){
+        try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); if(done){ stop(); return; } v.srcObject=stream; await v.play();
+          const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}); msg('Point the camera at the barcode.');
+          timer=setInterval(async()=>{ try{ const r=await det.detect(v); if(r[0]) found(r[0].rawValue); }catch(e){} },250); return;
+        }catch(e){ stop(); done=false; }
+      }
+      // Safari has no BarcodeDetector: use the ZXing decoder
+      const ok=window.ZXing||await new Promise(res=>{ const s=document.createElement('script'); s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+        s.onload=()=>res(!!window.ZXing); s.onerror=()=>res(false); document.head.appendChild(s); setTimeout(()=>res(!!window.ZXing),10000); });
+      if(!ok||done){ if(!done) msg('Couldn\'t load the scanner — type the number instead.'); return; }
+      try{ const hints=new Map(); hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
+        reader=new ZXing.BrowserMultiFormatReader(hints); msg('Point the camera at the barcode.');
+        await reader.decodeFromConstraints({video:{facingMode:'environment'}}, v, res=>{ if(res) found(res.getText()); });
+        stream=v.srcObject;
+      }catch(e){ msg(e&&e.name==='NotAllowedError'?'Camera is blocked for Coach — allow it in Settings, or type the number.':'Couldn\'t start the camera — type the number instead.'); }
+    })();
+  });
+  return sm;
+}
+
+/* ---------- the food page: serving picker + live macros ---------- */
+function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal}){
+  const srcTxt={usda:'Common food · USDA', 'usda-b':'Branded · USDA', off:'Open Food Facts', basic:'Common food', quick:'Quick add'}[f.src]||'';
+  const quick=un=>un.l==='g'?[50,100,150,200]:un.l==='oz'?[1,2,4,8]:[0.5,1,1.5,2];
+  const paint=()=>{ const un=f.units[f.u];
+    el.innerHTML=`<div class="row between" style="margin-bottom:6px">${onBack?`<button class="chev" id="fdBack" style="font-size:16px;padding:6px 4px">‹ Back</button>`:'<span></span>'}
+        ${onDelete?`<button class="chip red" id="fdDel" style="background:rgba(238,59,54,.12)">Delete</button>`:''}</div>
+      <h2 style="margin:0 0 2px;font-size:22px">${esc(f.name)}</h2><div class="sub small">${esc([f.brand,srcTxt].filter(Boolean).join(' · '))}</div>
+      <div id="fdNums"></div>
+      <div class="step"><button id="fdMinus" aria-label="Less">−</button><input type="number" id="fdQ" inputmode="decimal" step="any" min="0" value="${fq(f.q)}">
+        <button id="fdPlus" aria-label="More">＋</button></div>
+      <select id="fdU" style="margin-top:8px">${f.units.map((u,i)=>`<option value="${i}" ${i===f.u?'selected':''}>${esc(u.l)}${u.g&&!/^(g|oz)$/.test(u.l)&&!/\(\d/.test(u.l)?` (${fq(u.g)} g)`:''}</option>`).join('')}</select>
+      <div class="chips" style="margin:10px 0 4px">${quick(un).map(x=>`<button class="chip" data-qa="${x}">${/^(g|oz)$/.test(un.l)?amtTxt(x,un.l):({0.5:'½',1.5:'1½'}[x]||x)+' ×'}</button>`).join('')}</div>
+      <div class="sub small" style="margin:12px 4px 6px">Meal</div>
+      <div class="chips" id="fdMeal">${MEALS.map(x=>`<button class="chip ${x===meal?'on':''}" data-m="${x}">${x}</button>`).join('')}</div>
+      <button class="block btn-green" id="fdAdd" style="margin-top:16px">${mode==='edit'?'Save changes':`Add to ${meal.toLowerCase()}`}</button>`;
+    nums();
+    const qi=el.querySelector('#fdQ'), step=()=>un.l==='g'?10:un.l==='oz'?0.5:0.25;
+    qi.oninput=()=>{ f.q=Math.max(0,+qi.value||0); nums(); };
+    el.querySelector('#fdMinus').onclick=()=>{ f.q=Math.max(0,+(f.q-step()).toFixed(2)); qi.value=fq(f.q); nums(); };
+    el.querySelector('#fdPlus').onclick=()=>{ f.q=+(+f.q+step()).toFixed(2); qi.value=fq(f.q); nums(); };
+    el.querySelectorAll('[data-qa]').forEach(b=>b.onclick=()=>{ f.q=+b.dataset.qa; qi.value=fq(f.q); nums(); });
+    el.querySelector('#fdU').onchange=e=>{ const old=f.units[f.u], nu=f.units[+e.target.value];
+      // keep the same amount of food when both units have a weight
+      f.q=old.g&&nu.g?+((f.q*old.g)/nu.g).toFixed(nu.l==='g'?0:2):1; f.u=+e.target.value; paint(); };
+    el.querySelectorAll('#fdMeal [data-m]').forEach(b=>b.onclick=()=>{ meal=b.dataset.m; onMeal&&onMeal(meal); paint(); });
+    el.querySelector('#fdAdd').onclick=()=>{ if(!(f.q>0)){ toast('Enter an amount'); return; } onAdd(f,meal); };
+    if(onBack) el.querySelector('#fdBack').onclick=onBack;
+    if(onDelete) el.querySelector('#fdDel').onclick=onDelete;
+  };
+  const nums=()=>{ const n=foodNut(f), kc=n.p*4+n.f*9+n.c*4||1, N=S.nutrition, t=dayMacros(nutDay);
+    el.querySelector('#fdNums').innerHTML=`<div class="row" style="align-items:flex-end;gap:16px;margin-top:14px"><div><div class="fdcal">${Math.round(n.cal)}</div><div class="sub small" style="margin-top:-4px">calories</div></div>
+        <div class="grow tiles three" style="gap:6px">${[['Protein','p','#ff7a3d'],['Fat','f','#f3cf1a'],['Carbs','c','#7aa2ff']].map(([l,k,col])=>`<div class="tile" style="padding:8px 10px"><div class="lbl" style="font-size:12px"><span style="color:${col}">●</span> ${l}</div><div style="font-weight:700;font-size:17px">${fq(Math.round(n[k]*10)/10)}<small class="sub" style="font-weight:500"> g</small></div></div>`).join('')}</div></div>
+      <div class="msplit"><i style="width:${n.p*4/kc*100}%;background:#ff7a3d"></i><i style="width:${n.f*9/kc*100}%;background:#f3cf1a"></i><i style="width:${n.c*4/kc*100}%;background:#7aa2ff"></i></div>
+      <div class="sub small" style="margin:-4px 4px 14px">${mode==='edit'?'':`After this: ${Math.round(t.cal+n.cal).toLocaleString()} of ${N.cal.toLocaleString()} cal · ${Math.round(t.p+n.p)} of ${N.p} g protein today`}</div>`; };
+  paint();
+}
+
+/* ---------- the log-food sheet ---------- */
+function foodSheet(meal,{scan=false}={}){
+  let q='', online=null, onlineQ='', onlineErr='', busyQ=null, timer=null, list=[], added=[], view='search';
+  loadRestaurants().then(()=>{ if(view==='search'&&q.trim()) draw(); });
+  const m=sheet(`<div id="fsw"><div class="row between"><h2 style="margin:0">Log food</h2><select id="fmeal" class="mealsel">${MEALS.map(x=>`<option ${x===meal?'selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="fsearch"><input id="fq" type="search" placeholder="Search foods, brands, restaurants" enterkeyhint="search" autocomplete="off" autocorrect="off">
+        <button id="fscan" aria-label="Scan a barcode">${BARCODE_SVG}</button></div><div id="fbody"></div></div>
+    <div id="fdet" style="display:none"></div><div id="fadded"></div>`);
+  const sw=m.querySelector('#fsw'), det=m.querySelector('#fdet'), body=m.querySelector('#fbody'), qi=m.querySelector('#fq');
+  const sheetEl=m.querySelector('.sheet');
+  const drawAdded=()=>{ const cal=added.reduce((a,e)=>a+e.cal*e.q,0);
+    m.querySelector('#fadded').innerHTML=added.length?`<div class="fadded"><span><b>✓ ${added.length} logged</b> <span class="sub">· ${Math.round(cal)} cal</span></span><button class="btn-green" data-close style="padding:10px 18px">Done</button></div>`:''; };
+  const logged=(f,ml)=>{ const e=logFood(f,ml); added.push(e); toast(`${f.name.length>28?f.name.slice(0,27)+'…':f.name} logged`); drawAdded(); render(); };
+  const showSearch=()=>{ view='search'; det.style.display='none'; sw.style.display=''; draw(); };
+  const openDetail=f=>{ view='detail'; sw.style.display='none'; det.style.display=''; sheetEl.scrollTop=0;
+    foodDetail(det,asFood(f),{meal, onBack:showSearch, onMeal:x=>{ meal=x; m.querySelector('#fmeal').value=x; },
+      onAdd:(ff,ml)=>{ logged(ff,ml); showSearch(); }}); };
+  const subView=(title,html,bindFn)=>{ view='sub'; sw.style.display='none'; det.style.display=''; sheetEl.scrollTop=0;
+    det.innerHTML=`<button class="chev" id="svBack" style="font-size:16px;padding:6px 4px;margin-bottom:6px">‹ Back</button><h2 style="margin:0 0 8px">${title}</h2>${html}`;
+    det.querySelector('#svBack').onclick=showSearch; bindFn&&bindFn(det); };
+  const rowsHTML=(foods,start=0)=>foods.map((f,i)=>{ const n=foodNut(f), un=f.units[f.u];
+    return `<div class="frow" data-fi="${start+i}"><div class="grow" style="min-width:0"><div class="fn">${esc(f.name)}</div>
+      <div class="sub small">${f.brand?esc(f.brand)+' · ':''}${esc(amtTxt(f.q,un.l))}</div></div>
+      <div class="fk"><b>${Math.round(n.cal)}</b><span>P ${Math.round(n.p)} · F ${Math.round(n.f)} · C ${Math.round(n.c)}</span></div>
+      <button class="fplus" data-fq="${start+i}" aria-label="Log ${esc(f.name)}">＋</button></div>`; }).join('');
+  const bindRows=root=>{ root.querySelectorAll('[data-fi]').forEach(r=>r.onclick=e=>{ if(e.target.closest('[data-fq]')) return; openDetail(list[+r.dataset.fi]); });
+    root.querySelectorAll('[data-fq]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); logged(asFood(list[+b.dataset.fq]),meal); b.textContent='✓'; b.classList.add('on'); }); };
+  const draw=()=>{
+    const qq=q.trim().toLowerCase(), words=qq.split(/\s+/).filter(Boolean), match=s=>words.every(w=>s.toLowerCase().includes(w));
+    list=[]; let html='';
+    const sec=(title,foods,note='')=>{ if(!foods.length) return ''; const start=list.length; list.push(...foods);
+      return `<div class="fsec"><h3>${title}</h3>${note}</div>${rowsHTML(foods,start)}`; };
+    const recent=S.recentFoods.map(asFood);
+    if(!words.length){
+      html=`<div class="chips" style="margin-bottom:4px"><button class="chip" id="fQuick">⚡ Quick add</button><button class="chip" id="fRest">🍔 Restaurant menus</button><button class="chip" id="fBasic">🥦 Common foods</button></div>`;
+      const freq=recent.filter(f=>f.n>=3).sort((a,b)=>b.n-a.n).slice(0,5), fk=new Set(freq.map(foodKey));
+      html+=sec('Frequent',freq)+sec('History',recent.filter(f=>!fk.has(foodKey(f))).slice(0,40));
+      if(!recent.length) html+=`<div class="empty">Search for any food, brand or restaurant item, or scan a barcode.<br>Foods you log show up here for one-tap logging.</div>`;
+    } else {
+      const hist=recent.filter(f=>match(f.name+' '+f.brand)).slice(0,5), hk=new Set(hist.map(foodKey));
+      const basic=FOODS.filter(f=>match(f[0])).map(f=>servingFood(f[0],'','basic',f[1],{cal:f[2],p:f[3],f:f[4],c:f[5]}));
+      const have=online&&onlineQ===qq;
+      html+=sec('History',hist);
+      html+=sec('Common foods',rankFoods([...basic,...(have?online.common:[])],qq).filter(f=>!hk.has(foodKey(f))).slice(0,have?12:8));
+      if(have) html+=sec('Branded',online.branded.filter(f=>!hk.has(foodKey(f))).slice(0,25));
+      if(busyQ===qq) html+=`<div class="empty" style="padding:16px">Searching the food database…</div>`;
+      else if(onlineErr&&onlineQ===qq) html+=`<div class="empty" style="padding:16px">${onlineErr}</div>`;
+      else if(!have) html+=`<button class="block" id="fOnline" style="margin-top:10px;font-size:15px">🔎 Search all foods & brands for “${esc(q.trim())}”</button>
+        ${hasOwnKey()?'':'<div class="sub small" style="text-align:center;margin-top:6px">Add a free USDA key in Settings → Nutrition search and results appear as you type.</div>'}`;
+      else if(!online.common.length&&!online.branded.length) html+=`<div class="empty" style="padding:16px">Nothing in the USDA database for that. Try fewer words, scan the barcode, or use Quick add.</div>`;
+      if(REST){ const hits=Object.entries(REST).flatMap(([c,its])=>its.map(i=>({...i,chain:c}))).filter(i=>match(i.chain+' '+i.n)).slice(0,8)
+          .map(i=>servingFood(i.n,i.chain,'rest',i.s,{cal:i.cal,p:i.p,f:i.f,c:i.c}));
+        html+=sec('Restaurants',hits); }
+      if(!list.length&&have) html+=`<button class="block" id="fQuick" style="margin-top:10px">⚡ Quick add calories & macros</button>`;
+    }
+    body.innerHTML=html; bindRows(body);
+    const b=id=>body.querySelector(id);
+    if(b('#fOnline')) b('#fOnline').onclick=runOnline;
+    if(b('#fQuick')) b('#fQuick').onclick=quickAdd;
+    if(b('#fRest')) b('#fRest').onclick=restMenus;
+    if(b('#fBasic')) b('#fBasic').onclick=()=>{ const foods=FOODS.map(f=>servingFood(f[0],'','basic',f[1],{cal:f[2],p:f[3],f:f[4],c:f[5]})); list=foods;
+      subView('Common foods',rowsHTML(foods),bindRows); };
+  };
+  const runOnline=async()=>{ const qq=q.trim().toLowerCase(); if(qq.length<2||busyQ===qq||(online&&onlineQ===qq)) return;
+    busyQ=qq; onlineErr=''; draw();
+    try{ const r=await onlineSearch(qq); online=r; onlineQ=qq; }
+    catch(e){ onlineQ=qq; online=null; onlineErr=e.message==='limit'?'Hourly search limit reached. Add your free USDA key in Settings → Nutrition search to search more.'
+      :e.message==='key'?'The USDA key in Settings isn\'t valid — check it in Settings → Nutrition search.':'Couldn\'t reach the food database — are you online?'; }
+    if(busyQ===qq) busyQ=null; if(view==='search'&&q.trim().toLowerCase()===qq) draw(); };
+  qi.oninput=()=>{ q=qi.value; draw(); clearTimeout(timer); if(hasOwnKey()&&q.trim().length>=2) timer=setTimeout(runOnline,450); };
+  qi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(timer); qi.blur(); runOnline(); } };
+  m.querySelector('#fmeal').onchange=e=>{ meal=e.target.value; };
+  const doScan=()=>scanBarcode(async code=>{ toast('Looking up '+code+'…'); const f=await barcodeLookup(code);
+    if(!document.body.contains(m)) return;
+    if(f) openDetail(f); else { toast('That barcode isn\'t in USDA or Open Food Facts'); quickAdd(); } });
+  m.querySelector('#fscan').onclick=doScan;
+  function quickAdd(){
+    subView('Quick add',`<label class="f"><span>Name (optional)</span><input id="cn" placeholder="e.g. Diner burger"></label>
+      <div class="row"><label class="f grow"><span>Calories</span><input type="number" id="ccal" inputmode="numeric" placeholder="auto"></label><label class="f grow"><span>Protein g</span><input type="number" id="cp" inputmode="decimal"></label></div>
+      <div class="row"><label class="f grow"><span>Fat g</span><input type="number" id="cf" inputmode="decimal"></label><label class="f grow"><span>Carbs g</span><input type="number" id="cc" inputmode="decimal"></label></div>
+      <button class="block btn-green" id="cadd">Log to ${meal.toLowerCase()}</button>`, d=>{
+      d.querySelector('#cadd').onclick=()=>{ const v=x=>+d.querySelector(x).value||0, p=v('#cp'), f=v('#cf'), c=v('#cc'), cal=v('#ccal')||Math.round(p*4+c*4+f*9);
+        if(!cal){ toast('Enter calories or macros'); return; }
+        logged(servingFood(d.querySelector('#cn').value.trim()||'Quick add','','quick','1 serving',{cal,p,f,c}),meal); showSearch(); }; });
+  }
+  async function restMenus(){
+    const R=await loadRestaurants(), chains=Object.keys(R).sort((a,b)=>a.localeCompare(b));
+    if(!chains.length){ toast('Restaurant menus need one online launch to download'); return; }
+    let chain=S.lastChain&&R[S.lastChain]?S.lastChain:'';
+    subView('Restaurant menus',`<select id="rsel" style="margin:4px 0 8px;font-size:16px;font-weight:600"><option value="">Choose a restaurant…</option>${chains.map(c=>`<option ${c===chain?'selected':''}>${esc(c)}</option>`).join('')}</select>
+      <input id="rq" type="search" placeholder="Search this menu" style="margin-bottom:4px"><div id="rl"></div>
+      <div class="sub small" style="margin-top:10px">Values per menu item from fastfoodnutrition.org; chains change recipes, so treat them as close estimates.</div>`, d=>{
+      const rd=()=>{ const words=d.querySelector('#rq').value.toLowerCase().split(/\s+/).filter(Boolean);
+        const foods=chain?R[chain].filter(i=>words.every(w=>i.n.toLowerCase().includes(w))).map(i=>servingFood(i.n,chain,'rest',i.s,{cal:i.cal,p:i.p,f:i.f,c:i.c})):[];
+        list=foods; d.querySelector('#rl').innerHTML=chain?(foods.length?rowsHTML(foods):'<div class="empty">No match on this menu.</div>'):'<div class="empty">Pick a restaurant to see its menu.</div>'; bindRows(d.querySelector('#rl')); };
+      d.querySelector('#rsel').onchange=e=>{ chain=e.target.value; S.lastChain=chain; save(); d.querySelector('#rq').value=''; rd(); };
+      d.querySelector('#rq').oninput=rd; rd(); });
+  }
+  draw();
+  if(scan) doScan(); else setTimeout(()=>{ if(view==='search'&&!S.recentFoods.length) qi.focus(); },250);
+}
+/* tap a logged food to change its amount, serving, meal — or delete it */
+function editFoodSheet(day,idx){
+  const e=(S.food[day]||[])[idx]; if(!e) return;
+  sheet(`<div id="fed"></div>`, m=>{
+    foodDetail(m.querySelector('#fed'),entryFood(e),{meal:e.meal, mode:'edit',
+      onAdd:(f,ml)=>{ const ne=entryFrom(f,ml); ne.name=e.name; S.food[day][idx]=ne; rememberFood(f); save(); m.remove(); toast('Updated'); render(); },
+      onDelete:()=>{ S.food[day].splice(idx,1); save(); m.remove(); render(); }});
   });
 }
 /* Adaptive calorie targets: weekly check-in against the real weight trend */
@@ -2107,7 +2344,7 @@ function renderSettings(v){
     ${syncCardHTML()}
     ${alertsCardHTML()}
     <div class="card"><h3 style="margin-bottom:8px">Nutrition search</h3>
-      <div class="sub small" style="margin-bottom:10px">The Online food search uses USDA FoodData Central. Without a key it allows a few searches per hour; a free key from api.data.gov/signup allows 1,000/hour.</div>
+      <div class="sub small" style="margin-bottom:10px">Food search looks up USDA FoodData Central. Without a key you tap Search and get a few searches an hour; with your own free key (fdc.nal.usda.gov/api-key-signup) results appear as you type, up to 1,000 searches an hour. Barcodes also check Open Food Facts.</div>
       <label class="f"><span>API key (optional)</span><input id="fdck" value="${esc(st.fdcKey||'')}" placeholder="DEMO_KEY" autocomplete="off" autocapitalize="off"></label></div>
     <div class="card"><h3 style="margin-bottom:12px">Training</h3>
       <label class="f"><span>Weekly workout target</span><input type="number" id="wt" value="${st.weeklyTarget}"></label>
@@ -3221,11 +3458,97 @@ function actEditSheet(id){
 }
 
 /* =====================================================================
+   SLEEP TIMER — tap when you go to bed, tap again when you wake;
+   rate the night, count wake-ups, tag what disturbed you, add notes.
+   Hours land on the morning's "Sleep" habit so streaks keep working.
+   ===================================================================== */
+const SLEEP_TAGS=['🚽 Bathroom','😣 Bad dream','🥵 Too hot','🥶 Too cold','🔊 Noise','🔄 Restless','☕ Late caffeine','🍺 Alcohol','🍔 Late meal','📱 Screens late','🤒 Sick','🐶 Kids / pets','💭 Stress','💪 Sore'];
+const SLEEP_Q=[['😫','Awful'],['😕','Poor'],['😐','OK'],['🙂','Good'],['😴','Great']];
+let sleepTick=null;
+const SL=()=>S.sleep||(S.sleep={active:null,log:[]});
+const hm=ms=>{ const m=Math.max(0,Math.round(ms/60000)); return `${Math.floor(m/60)}h ${z2(m%60)}m`; };
+const clockT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const dtLocal=t=>{ const d=new Date(t); return `${dkey(d)}T${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+function syncSleepHabit(day){ // the "sleep" habit for a morning = total hours of nights that ended that day
+  const ms=SL().log.filter(n=>dkey(n.end)===day).reduce((a,n)=>a+(n.end-n.start),0);
+  S.habits[day]={...(S.habits[day]||{}), sleep:ms?Math.round(ms/360000)/10:null};
+}
+function sleepCardHTML(){
+  const s=SL(), goal=(S.habitDefs.find(h=>h.id==='sleep')||{}).goal||S.settings.sleepGoal||8;
+  const nights=[...Array(7)].map((_,i)=>{ const k=dkey(addDays(new Date(),i-6)), ns=s.log.filter(n=>dkey(n.end)===k);
+    return {k, d:parseKey(k), ms:ns.reduce((a,n)=>a+(n.end-n.start),0), id:ns.length?ns[ns.length-1].id:null}; });
+  const had=nights.filter(n=>n.ms), avg=had.length?had.reduce((a,n)=>a+n.ms,0)/had.length:0, mx=Math.max(goal*3600e3*1.25,...nights.map(n=>n.ms));
+  const last=s.log.length?s.log.reduce((a,b)=>b.end>a.end?b:a):null;
+  if(s.active) return `<div class="card sleepcard on"><div class="row between"><h2>🌙 Sleeping</h2><span class="sub small">since ${clockT(s.active.start)}</span></div>
+      <div class="sltime" id="slTime">${hm(Date.now()-s.active.start)}</div>
+      <button class="block slbtn wake" id="slWake">☀️ I'm awake</button>
+      <div class="row between" style="margin-top:10px"><button class="btn-ghost sub small" id="slNote" style="padding:6px 4px">📝 Note a wake-up</button><button class="btn-ghost sub small" id="slCancel" style="padding:6px 4px">Cancel</button></div>
+      ${s.active.notes?`<div class="sub small" style="white-space:pre-wrap;margin-top:4px">${esc(s.active.notes)}</div>`:''}</div>`;
+  return `<div class="card sleepcard"><div class="row between"><h2>🌙 Sleep</h2><span class="sub small">${had.length?`avg ${hm(avg)} · last 7 nights`:'goal '+goal+' h'}</span></div>
+    <button class="block slbtn" id="slStart">🌙 Going to sleep</button>
+    ${last?`<div class="tap row between" data-sle="${last.id}" style="margin-top:12px;gap:10px"><div style="min-width:0"><div style="font-weight:650">${dkey(last.end)===dkey()?'Last night':new Date(last.end).toLocaleDateString(undefined,{weekday:'long'})}: ${hm(last.end-last.start)} ${last.q?SLEEP_Q[last.q-1][0]:''}</div>
+        <div class="sub small">${clockT(last.start)} → ${clockT(last.end)}${last.wakes?` · woke ${last.wakes}×`:''}${last.tags&&last.tags.length?' · '+last.tags.map(t=>t.split(' ')[0]).join(''):''}</div></div><span class="muted">›</span></div>`:''}
+    <div class="slbars">${nights.map(n=>`<div class="${n.id?'tap':''}" ${n.id?`data-sle="${n.id}"`:''}><b>${n.ms?(n.ms/3600e3).toFixed(1):''}</b><i class="${n.ms>=goal*3600e3?'ok':''}" style="height:${n.ms?Math.max(4,n.ms/mx*64):3}px"></i><span>${DOW[n.d.getDay()]}</span></div>`).join('')}</div>
+    <div class="row between" style="margin-top:8px"><span class="sub small">Bright bars = ${goal} h goal met</span><button class="chip" id="slAdd" style="white-space:nowrap">＋ Add a night</button></div></div>`;
+}
+function bindSleepCard(){
+  const s=SL(); clearInterval(sleepTick); sleepTick=null;
+  if(s.active){ sleepTick=setInterval(()=>{ const el=$('#slTime'); if(!el||!SL().active){ clearInterval(sleepTick); sleepTick=null; return; } el.textContent=hm(Date.now()-SL().active.start); },15000);
+    $('#slWake').onclick=()=>sleepSheet(null,{start:s.active.start, end:Date.now(), notes:s.active.notes||'', wakes:s.active.wakes||0});
+    $('#slCancel').onclick=()=>{ if(confirm('Cancel tonight\'s sleep timer?')){ s.active=null; save(); render(); } };
+    $('#slNote').onclick=()=>{ s.active.wakes=(s.active.wakes||0)+1; const t=prompt(`Wake-up #${s.active.wakes} at ${clockT(Date.now())} — note (optional):`,'');
+      if(t===null){ s.active.wakes--; return; } s.active.notes=((s.active.notes||'')+`\n${clockT(Date.now())} woke${t.trim()?': '+t.trim():''}`).trim(); save(); render(); };
+  } else {
+    $('#slStart').onclick=()=>{ s.active={start:Date.now()}; save(); navigator.vibrate&&navigator.vibrate(40); toast('Sleep well 🌙 Tap “I\'m awake” in the morning'); render(); };
+    $('#slAdd').onclick=()=>{ const e=new Date(); e.setHours(7,0,0,0); if(e>new Date()) e.setDate(e.getDate()-1); sleepSheet(null,{start:+e-8*3600e3, end:+e}); };
+  }
+  $$('[data-sle]').forEach(el=>el.onclick=()=>sleepSheet(el.dataset.sle));
+}
+function sleepSheet(id,draft){
+  const s=SL(), old=id?s.log.find(n=>n.id===id):null; if(id&&!old) return;
+  const n={wakes:0,q:0,tags:[],notes:'',...(old||draft)}, fromTimer=!old&&!!s.active, oldDay=old?dkey(old.end):null;
+  sheet(`<h2>${old?'Edit night':fromTimer?'Good morning ☀️':'Log a night'}</h2>
+    <div class="sltime" id="ssDur" style="margin:0"></div><div class="sub small" id="ssWarn" style="text-align:center;margin-bottom:10px"></div>
+    <label class="f"><span>Fell asleep</span><input type="datetime-local" id="ssS" value="${dtLocal(n.start)}"></label>
+    <label class="f"><span>Woke up</span><input type="datetime-local" id="ssE" value="${dtLocal(n.end)}"></label>
+    <div class="sub small" style="margin:0 0 6px 4px">How did you sleep?</div>
+    <div class="slq" id="ssQ">${SLEEP_Q.map(([e,l],i)=>`<button data-q="${i+1}" class="${n.q===i+1?'on':''}"><span>${e}</span>${l}</button>`).join('')}</div>
+    <div class="row between" style="margin:14px 4px 6px"><span>Woke up during the night</span>
+      <div class="row" style="gap:8px"><button id="ssWm" style="width:40px;height:40px;padding:0;font-size:20px">−</button><b id="ssW" style="min-width:22px;text-align:center;font-size:18px">${n.wakes}</b><button id="ssWp" style="width:40px;height:40px;padding:0;font-size:20px">＋</button></div></div>
+    <div class="sub small" style="margin:8px 0 6px 4px">Anything affect it?</div>
+    <div class="chips" id="ssT" style="flex-wrap:wrap">${SLEEP_TAGS.map(t=>`<button class="chip ${n.tags.includes(t)?'on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px"><span>Notes</span><textarea id="ssN" rows="3" placeholder="Woke at 3 and couldn't get back to sleep, dreams, how you feel…">${esc(n.notes)}</textarea></label>
+    <button class="block btn-green" id="ssSave">Save</button>
+    <button class="block btn-ghost ${old?'red':'sub'}" id="ssDel" style="margin-top:4px">${old?'Delete this night':fromTimer?'Discard — don\'t save tonight':'Cancel'}</button>`, m=>{
+    const q=x=>m.querySelector(x);
+    const times=()=>({a:+new Date(q('#ssS').value), b:+new Date(q('#ssE').value)});
+    const upd=()=>{ const {a,b}=times(), d=b-a; q('#ssDur').textContent=isNaN(d)?'—':hm(d);
+      q('#ssWarn').textContent=isNaN(d)||d<=0?'Wake time must be after the time you fell asleep.':d>16*3600e3?'That\'s a long night — forgot to stop the timer? Adjust the wake time.':''; };
+    q('#ssS').oninput=upd; q('#ssE').oninput=upd; upd();
+    m.querySelectorAll('#ssQ [data-q]').forEach(b=>b.onclick=()=>{ n.q=n.q===+b.dataset.q?0:+b.dataset.q; m.querySelectorAll('#ssQ button').forEach(x=>x.classList.toggle('on',+x.dataset.q===n.q)); });
+    q('#ssWm').onclick=()=>{ n.wakes=Math.max(0,n.wakes-1); q('#ssW').textContent=n.wakes; };
+    q('#ssWp').onclick=()=>{ n.wakes++; q('#ssW').textContent=n.wakes; };
+    m.querySelectorAll('#ssT [data-t]').forEach(b=>b.onclick=()=>{ const t=b.dataset.t; n.tags=n.tags.includes(t)?n.tags.filter(x=>x!==t):[...n.tags,t]; b.classList.toggle('on'); });
+    q('#ssSave').onclick=()=>{ const {a,b}=times(); if(isNaN(a)||isNaN(b)||b<=a){ toast('Check the times'); return; }
+      const rec={id:old?old.id:'sl_'+uid(), start:a, end:b, q:n.q||0, wakes:n.wakes, tags:n.tags, notes:q('#ssN').value.trim()};
+      if(old) s.log[s.log.indexOf(old)]=rec; else s.log.push(rec);
+      if(fromTimer) s.active=null;
+      s.log.sort((x,y)=>x.start-y.start); syncSleepHabit(dkey(b)); if(oldDay&&oldDay!==dkey(b)) syncSleepHabit(oldDay);
+      save(); m.remove(); toast(`${hm(b-a)} of sleep logged`); render(); };
+    q('#ssDel').onclick=()=>{
+      if(old){ if(!confirm('Delete this night?')) return; s.log=s.log.filter(x=>x.id!==old.id); syncSleepHabit(oldDay); }
+      else if(fromTimer){ if(!confirm('Discard tonight without saving?')) return; s.active=null; }
+      save(); m.remove(); render(); };
+  });
+}
+
+/* =====================================================================
    BOOT
    ===================================================================== */
 $$('#nav button').forEach(b=>b.onclick=()=>{ if(b.dataset.tab==='workout') selDay=selDay||dkey(); go(b.dataset.tab); });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&rest.iv) tickRest(); });
 S.workouts.forEach(w=>{ if(w.prs==null||w.prs===0) w.prs=workoutPRs(w).length; });
+if(S.sleep&&S.sleep.active) tab='habits';
 if(S.active) tab='workout';
 if(S.track){ tab='workout'; sub={track:true}; }
 applyTheme();
