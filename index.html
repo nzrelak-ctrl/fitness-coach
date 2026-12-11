@@ -1337,9 +1337,7 @@ const HQP=[
   {id:'digest', grp:'This week', every:7, type:'choice', q:'Digestion this week?', opts:[['good','Good'],['some','Some issues'],['often','Frequent issues']]},
   {id:'sun', grp:'This week', every:7, type:'choice', q:'Daylight outside on most days?', opts:[['lt15','Under 15 min'],['15to30','15–30 min'],['gt30','30+ min']]},
   {id:'nicotine', grp:'Monthly', every:30, type:'choice', q:'Smoke, vape or use nicotine?', opts:[['no','No'],['some','Sometimes'],['daily','Daily']]},
-  {id:'supps', grp:'Monthly', every:30, type:'multi', q:'Supplements you take?', opts:[['creatine','Creatine'],['whey','Protein powder'],['vitd','Vitamin D'],['fish','Fish oil'],['multi','Multivitamin'],['mag','Magnesium'],['none','None']]},
-  {id:'checkup', grp:'Every few months', every:180, type:'choice', q:'Last physical with a doctor?', opts:[['lt1','Within a year'],['1to2','1–2 years'],['gt2','2+ years'],['never','Never / not sure']]},
-  {id:'bloodwork', grp:'Every few months', every:180, type:'choice', q:'Last bloodwork?', opts:[['lt1','Within a year'],['1to2','1–2 years'],['gt2','2+ years'],['never','Never / not sure']]}];
+  {id:'supps', grp:'Monthly', every:30, type:'multi', q:'Supplements you take?', opts:[['creatine','Creatine'],['whey','Protein powder'],['vitd','Vitamin D'],['fish','Fish oil'],['multi','Multivitamin'],['mag','Magnesium'],['none','None']]}];
 function mergeHealth(...lists){ const m={}; lists.flat().filter(e=>e&&e.date).sort((x,y)=>(x.at||0)-(y.at||0)).forEach(e=>{ const c=m[e.date]||(m[e.date]={date:e.date,a:{},note:'',at:0});
   Object.assign(c.a,e.a||{}); if(e.note) c.note=e.note; c.at=Math.max(c.at,e.at||0); }); return Object.values(m).sort((x,y)=>x.date<y.date?-1:1); }
 const healthAll=()=>mergeHealth(S.healthRemote||[],S.health||[]);
