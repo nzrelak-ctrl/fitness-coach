@@ -365,6 +365,8 @@ body.logging #restbar{background:var(--card2)}
 .slq button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11.5px;color:var(--ink2)}
 .slq button span{font-size:24px}
 .slq button.on{background:#3d3566;color:#fff;box-shadow:inset 0 0 0 2px #8b7bd8}
+.hf{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line)}.hf:first-of-type{border-top:0}.hfn{font-weight:800;font-size:17px}.hft{font-weight:600}
+.hrow{margin:9px 0}
 </style>
 </head>
 <body>
@@ -1830,6 +1832,66 @@ function dayMacros(k){ return (S.food[k]||[]).reduce((a,f)=>({cal:a.cal+f.cal*f.
 function dayMicros(k){ const t={}, items=S.food[k]||[]; let calWith=0, calAll=0;
   items.forEach(e=>{ const q=+e.q||0; calAll+=e.cal*q; if(e.m&&Object.keys(e.m).some(n=>n!=='alc')) calWith+=e.cal*q; Object.entries(e.m||{}).forEach(([n,v])=>t[n]=(t[n]||0)+v*q); });
   return {t, cover:calAll?calWith/calAll:0}; }
+
+/* ---------- health focus: what to work on today (same rules as the computer dashboard's Health tab) ---------- */
+const NUTR=[['fib','Fiber','g','need'],['pot','Potassium','mg','need'],['ca','Calcium','mg','need'],['mg','Magnesium','mg','need'],['fe','Iron','mg','need'],['vd','Vitamin D','µg','need'],['vc','Vitamin C','mg','need'],
+  ['sod','Sodium','mg','limit'],['sat','Saturated fat','g','limit'],['sug','Sugars (total)','g','info']];
+const DRINK_G=14; // grams of alcohol in one US standard drink
+function healthTargets(){ const pr=S.profile||{}, f=pr.sex==='f', age=+pr.age||30, N=S.nutrition;
+  return {cal:N.cal, p:N.p, f:N.f, c:N.c, fib:f?25:38, pot:f?2600:3400, ca:age>50&&f||age>70?1200:1000, mg:f?(age<31?310:320):(age<31?400:420), fe:f&&age<51?18:8, vd:age>70?20:15, vc:f?75:90,
+    sod:2300, sat:Math.round(N.cal*.1/9), sug:null, drinksDay:f?1:2, drinksWeek:f?7:14, binge:f?4:5}; }
+function healthReport(k){
+  const T=healthTargets(), m=dayMacros(k), mi=dayMicros(k), n=mi.t, cover=mi.cover, items=S.food[k]||[], ate=m.cal>0;
+  const isToday=k===dkey(), hour=new Date().getHours(), pace=isToday?Math.max(.15,Math.min(1,(hour-6)/15)):1;
+  const drinksOn=key=>(dayMicros(key).t.alc||0)/DRINK_G, base=parseKey(k);
+  const d7=[...Array(7)].map((_,i)=>drinksOn(dkey(addDays(base,-i)))), dToday=d7[0], wk=d7.reduce((a,b)=>a+b,0), binge7=d7.filter(x=>x>=T.binge).length;
+  const alcCal=(n.alc||0)*7, hv=id=>{ const h=S.habitDefs.find(x=>x.id===id); const v=h?habVal(h,k):null; return {goal:h&&h.goal, v:v==null||v===''||v===false?null:+v}; };
+  const sleep=hv('sleep').v, water=hv('water'), steps=hv('steps');
+  const r1=x=>x>=100?Math.round(x).toLocaleString():fq(Math.round(x*10)/10);
+  const src=key=>{ const by={}; items.forEach(e=>{ const v=((e.m||{})[key]||0)*(+e.q||0); if(v>0) by[e.name]=(by[e.name]||0)+v; }); const t=Object.entries(by).sort((a,b)=>b[1]-a[1])[0]; return t?t[0]:null; };
+  const F=[], add=(score,level,title,why,act)=>F.push({score,level,title,why,act}), day=isToday?'today':'that day';
+  if(dToday>=T.binge) add(10,'bad',`${r1(dToday)} drinks ${day}`,`That's a heavy-drinking day (${T.binge}+). Heavy drinking after training cuts muscle building and wrecks sleep quality.`,'Stop here, switch to water, and eat a protein-rich meal. Make tomorrow an easy day.');
+  else if(dToday>T.drinksDay) add(8,'bad',`${r1(dToday)} drinks — over ${T.drinksDay} a day`,`The US guideline is ${T.drinksDay} or fewer on days you drink.${alcCal?` Alcohol added ${Math.round(alcCal)} calories that don't help build muscle.`:''}`,'Alternate each drink with water and cap it here.');
+  else if(dToday>0) add(4,'warn',`${r1(dToday)} drink${Math.round(dToday*10)===10?'':'s'} ${day}`,'Within the daily guideline. Alcohol still slows recovery and makes sleep lighter.','Have a glass of water with each drink and finish 3+ hours before bed.');
+  if(wk>T.drinksWeek) add(7,'bad',`${r1(wk)} drinks in 7 days`,`Over ${T.drinksWeek} a week counts as heavy drinking.`,'Pick 2–3 alcohol-free days this week.');
+  else if(binge7&&dToday<T.binge) add(5,'warn',`${binge7} heavy-drinking day${binge7>1?'s':''} this week`,`${T.binge}+ drinks in one day, even if the weekly total is OK.`,'Spread drinks out instead of saving them for one night.');
+  if(ate){
+    const pGap=T.p*pace-m.p; if(pGap>T.p*.15) add(6+pGap/T.p*4,'warn',`Protein: ${Math.round(T.p-m.p)} g to go`,`${Math.round(m.p)} of ${T.p} g${isToday?' so far':''}. Protein is what turns your training into muscle.`,`Add ${pGap>60?'two protein servings':'a protein serving'} — e.g. a whey shake (24 g) or 6 oz chicken (53 g).`);
+    const cGap=T.cal*pace-m.cal;
+    if(S.profile.goal==='gain'&&cGap>T.cal*.15) add(5+cGap/T.cal*4,'warn',`Calories: ${Math.round(T.cal-m.cal).toLocaleString()} to go`,`You're trying to gain — under-eating stalls muscle growth.${alcCal>T.cal*.1?` ${Math.round(alcCal/m.cal*100)}% of ${day}'s calories came from alcohol.`:''}`,'Add an easy calorie-dense snack: peanut butter, oats or a mass-gainer shake.');
+    else if(S.profile.goal!=='gain'&&m.cal>T.cal*1.1) add(5,'warn',`Calories: ${Math.round(m.cal-T.cal).toLocaleString()} over`,`${Math.round(m.cal).toLocaleString()} of ${T.cal.toLocaleString()}.`,'Keep the rest of the day light: lean protein and vegetables.');
+    if(cover>=.5) NUTR.forEach(([key,l,u,kind])=>{ const t=T[key], val=n[key]||0; if(!t) return;
+      if(kind==='limit'&&val>t){ const sname=src(key); add(4+Math.min(3,(val/t-1)*4),val>t*1.3?'bad':'warn',`${l}: ${r1(val)} of ${r1(t)} ${u}`,`Over the daily limit${sname?` — mostly from ${esc(sname)}`:''}.`,key==='sod'?'Drink extra water and pick fresh over packaged or restaurant food for the rest of the day.':'Swap fatty meat or cheese for lean protein next meal.'); }
+      if(kind==='need'&&(isToday?hour>=17:true)&&val<t*.6) add(2+(1-val/t)*2,'info',`${l}: ${r1(val)} of ${r1(t)} ${u}`,`Running low ${day}.`,({fib:'Beans, oats, berries or a big salad.',pot:'A banana, potato, beans or yogurt.',ca:'Milk, yogurt or cheese.',mg:'Nuts, seeds, beans or dark chocolate.',fe:'Red meat, beans or spinach.',vd:'Salmon, eggs or fortified milk — or 15 min of sun.',vc:'An orange, berries, peppers or broccoli.'})[key]); });
+    else add(1.5,'info','Vitamins & minerals: not enough data',`Only ${Math.round(cover*100)}% of ${day}'s calories came from foods with vitamin/mineral data.`,'Log with search or a barcode scan (not quick-add) so Coach gets the full label.');
+  } else add(3,'info',isToday?'No food logged yet today':'No food logged that day','Nothing to check against your targets.','Tap + on a meal below to log it.');
+  if(sleep!=null&&sleep<7) add(5+(7-sleep),'warn',`Sleep: ${fq(sleep)} h`,'Under 7 hours slows recovery and raises hunger.',`Aim for bed by ${sleep<6?'10':'10:30'} tonight.`);
+  if(water.goal&&(water.v||0)<water.goal*pace*.7&&(isToday?hour>=12:true)) add(3+(1-(water.v||0)/water.goal)*2,'info',`Water: ${water.v||0} of ${water.goal} glasses`,dToday>0?'Alcohol dehydrates you, so you need more than usual.':'Hydration affects strength and recovery.','Refill a bottle now and keep it in sight.');
+  if(steps.goal&&steps.v!=null&&steps.v<steps.goal*pace*.6&&(isToday?hour>=15:true)) add(2,'info',`Steps: ${steps.v.toLocaleString()} of ${steps.goal.toLocaleString()}`,'Daily movement helps recovery between lifts.','A 15-minute walk adds about 1,500–2,000.');
+  F.sort((a,b)=>b.score-a.score);
+  return {T, m, n, cover, ate, isToday, pace, focus:F, dToday, wk, binge7, alcCal, r1};
+}
+const LVL={bad:'var(--red)',warn:'var(--orange)',info:'var(--green)'}; // --green is this theme's blue accent
+const focusRow=(f,i)=>`<div class="hf"><div class="hfn" style="color:${LVL[f.level]}">${i+1}</div><div style="min-width:0"><div class="hft">${f.title}</div><div class="sub small">${f.why}</div><div class="small" style="color:var(--green);margin-top:3px">→ ${f.act}</div></div></div>`;
+function focusCardHTML(k){ const r=healthReport(k);
+  return `<div class="card tap" id="hFocus"><div class="row between"><h3>${r.isToday?'Focus today':'Focus that day'}</h3><span class="sub small">${r.dToday>0||r.wk>0?`🍺 ${r.r1(r.dToday)} today · ${r.r1(r.wk)} this week · `:''}Details ›</span></div>
+    ${r.focus.length?r.focus.slice(0,3).map(focusRow).join(''):`<div class="sub small" style="margin-top:6px">Everything's on track${r.isToday?' so far today':''}.</div>`}</div>`; }
+function healthSheet(k){ const r=healthReport(k), T=r.T, n=r.n, microOK=r.cover>=.5;
+  const bar=(l,val,t,u,kind,note='')=>{ const has=val!=null, pct=t?Math.min(1.35,(val||0)/t):0;
+    const col=!has||!t?'var(--card3)':kind==='limit'?(val>t?'var(--red)':val>t*.8?'var(--orange)':'#34c84a'):(val>=t?'#34c84a':val>=t*r.pace*.7?'var(--green)':'var(--orange)');
+    return `<div class="hrow"><div class="row between small"><span>${l}</span><span><b>${has?r.r1(val):'—'}</b> ${u}${t?` <span class="sub">/ ${kind==='limit'?'≤ ':''}${r.r1(t)}</span>`:''}</span></div>
+      <div class="meter" style="position:relative;margin-top:4px"><i style="width:${pct/1.35*100}%;background:${col}"></i>${t?`<b style="position:absolute;left:${100/1.35}%;top:-2px;bottom:-2px;width:2px;background:#fff8"></b>`:''}</div>${note?`<div class="sub small" style="margin-top:2px">${note}</div>`:''}</div>`; };
+  const v=key=>r.ate&&(microOK||key==='alc')?(n[key]||0):null, grp=t=>`<div class="eyebrow" style="margin:16px 0 4px">${t}</div>`;
+  sheet(`<h2>${r.isToday?'Health today':longDate(parseKey(k))}</h2>
+    <div class="sub small" style="margin-bottom:8px">What matters most, ranked. Same rules as the Health tab on your computer dashboard.</div>
+    ${r.focus.length?r.focus.map(focusRow).join(''):`<div class="sub">Everything's on track.</div>`}
+    ${grp('Alcohol')}<div class="tiles three" style="gap:8px">${[[r.isToday?'Today':'That day',r.dToday,`limit ${T.drinksDay}`],['Last 7 days',r.wk,`limit ${T.drinksWeek}`],['Heavy days',r.binge7,`${T.binge}+ drinks, 7 days`]].map(([l,x,s])=>`<div class="tile" style="padding:8px 10px"><div class="lbl small">${l}</div><div style="font-weight:700;font-size:20px">${r.r1(x)}</div><div class="sub small">${s}</div></div>`).join('')}</div>
+    <div class="sub small" style="margin-top:6px">One drink = 14 g alcohol: 12 oz beer, 5 oz wine or a 1.5 oz shot.${r.alcCal?` ${Math.round(r.alcCal)} of today's calories came from alcohol.`:''}</div>
+    ${grp('Energy & macros')}${bar('Calories',r.ate?r.m.cal:null,T.cal,'',S.profile.goal==='gain'?'need':'limit')}${bar('Protein',r.ate?r.m.p:null,T.p,'g','need')}${bar('Carbs',r.ate?r.m.c:null,T.c,'g','need')}${bar('Fat',r.ate?r.m.f:null,T.f,'g','need')}${bar('Alcohol',n.alc||0,T.drinksDay*DRINK_G,'g','limit',`${r.r1(r.dToday)} standard drinks`)}
+    ${grp(`Get enough${microOK||!r.ate?'':` · partial data (${Math.round(r.cover*100)}% of calories)`}`)}${NUTR.filter(x=>x[3]==='need').map(([key,l,u,kind])=>bar(l,v(key),T[key],u,kind)).join('')}
+    ${grp('Keep under')}${NUTR.filter(x=>x[3]!=='need').map(([key,l,u,kind])=>bar(l,v(key),T[key],u,kind,key==='sat'?'10% of your calorie target':key==='sug'?'no daily limit for total sugar':'')).join('')}
+    <div class="sub small" style="margin-top:14px">Vitamins and minerals use the US Dietary Reference Intakes for your age and sex; sodium, saturated-fat and alcohol limits follow the Dietary Guidelines for Americans. General guidance, not medical advice.</div>
+    <button class="block btn-ghost" data-close style="margin-top:10px">Done</button>`); }
 function renderNutrition(v){
   const N=S.nutrition, t=dayMacros(nutDay), rem=Math.round(N.cal-t.cal), pct=Math.min(1,t.cal/N.cal);
   const R=110, C=Math.PI*R*1.5; // 270° arc
@@ -1849,6 +1911,7 @@ function renderNutrition(v){
       <div class="side" style="right:0"><b>${N.cal.toLocaleString()}</b><span>Target</span></div></div>
     <div class="tiles three" style="gap:8px;margin-bottom:18px">${[['Protein','p','#ff7a3d'],['Fat','f','#f3cf1a'],['Carbs','c','#7aa2ff']].map(([l,k,col])=>
       `<div class="macro"><div class="lbl"><span style="color:${col}">●</span> ${l}</div><div class="val">${Math.round(t[k])}<small>/${N[k]}</small></div><div class="meter"><i style="width:${Math.min(100,t[k]/N[k]*100)}%;background:${col}"></i></div></div>`).join('')}</div>
+    ${focusCardHTML(nutDay)}
     <h2 style="font-size:24px;margin-bottom:12px">Meals</h2>
     ${MEALS.map(m=>{ const its=items.map((f,i)=>({...f,i})).filter(f=>f.meal===m), kc=its.reduce((a,f)=>a+f.cal*f.q,0);
       return `<div class="card"><div class="row between"><div class="row"><span style="width:46px;height:46px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:20px">${{Breakfast:'🍳',Lunch:'🥪',Dinner:'🍽️',Snacks:'🍎'}[m]}</span><h2>${m}</h2></div><span class="sub">${kc?Math.round(kc)+' cal':''}</span></div>
@@ -1857,6 +1920,7 @@ function renderNutrition(v){
         <button class="block" data-add="${m}" style="margin-top:12px;border-radius:16px;font-size:16px;padding:14px">＋ Add ${m.toLowerCase()}</button></div>`; }).join('')}
     <div style="height:70px"></div>`;
   floating(`<div class="fab"><button class="btn-green" id="addMeal">Add Meal</button></div>`);
+  if($('#hFocus')) $('#hFocus').onclick=()=>healthSheet(nutDay);
   bindWeek('nw', d=>{ nutDay=dkey(addDays(parseKey(nutDay),7*d)); render(); }, k=>{ nutDay=k; render(); });
   $('#addMeal').onclick=()=>foodSheet(guessMeal());
   $$('[data-add]').forEach(b=>b.onclick=()=>foodSheet(b.dataset.add));
