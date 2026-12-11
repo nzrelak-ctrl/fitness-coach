@@ -345,6 +345,21 @@ body.logging #restbar{background:var(--card2)}
 .scanbox{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3}
 .scanbox video{width:100%;height:100%;object-fit:cover;display:block}
 .scanbox i{position:absolute;left:12%;right:12%;top:50%;height:2px;background:var(--red);box-shadow:0 0 12px var(--red)}
+/* sleep timer */
+.sleepcard.on{background:linear-gradient(180deg,rgba(139,123,216,.22),rgba(139,123,216,.06)),var(--card);border-color:#5b4f99}
+.sltime{font-size:46px;font-weight:800;text-align:center;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:6px 0 10px}
+.slbtn{margin-top:12px;background:#2c2648;color:#d9d1ff;font-weight:700;font-size:18px;padding:18px}
+.slbtn.wake{background:var(--yellow);color:#2b2200;margin-top:0}
+.slbars{display:flex;gap:6px;align-items:flex-end;margin-top:14px;height:98px}
+.slbars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.slbars i{display:block;width:100%;border-radius:5px 5px 2px 2px;background:#3d3566}
+.slbars i.ok{background:#8b7bd8}
+.slbars b{font-size:11px;color:var(--ink2);font-weight:600;min-height:13px}
+.slbars span{font-size:11px;color:var(--muted)}
+.slq{display:flex;gap:6px}
+.slq button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;font-size:11.5px;color:var(--ink2)}
+.slq button span{font-size:24px}
+.slq button.on{background:#3d3566;color:#fff;box-shadow:inset 0 0 0 2px #8b7bd8}
 </style>
 </head>
 <body>
@@ -821,7 +836,7 @@ function seedState(){
     carry:{ freq:3.2, workouts:249, volume:7400000-102426, minutes:14*1440+52-186, xp:96*400+300-workouts.reduce((a,w)=>a+100+2*w.exercises.reduce((n,e)=>n+e.sets.length,0),0) },
     active:null, habits:{}, weights:{}, food:{}, recentFoods:[],
     nutrition:{ cal:3580, p:147, f:99, c:525, lastCheckin:null, log:[] },
-    customEx:{}, exNotes:{}, restDays:[], plans:[],
+    customEx:{}, exNotes:{}, restDays:[], plans:[], sleep:{active:null, log:[]},
     habitDefs:[
       {id:'reading', name:'Reading', icon:'📖', type:'count', goal:20, unit:'min', step:5},
       {id:'water', name:'Water', icon:'💧', type:'count', goal:8, unit:'glasses', step:1},
@@ -1271,6 +1286,7 @@ function renderHabits(v){
     <div class="card" style="margin-top:14px"><div class="row" style="gap:16px"><div style="position:relative;width:76px;height:76px">${ring(D.total?D.done/D.total:0,76,8)}
       <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700">${D.total?Math.round(D.done/D.total*100):0}%</div></div>
       <div><div style="font-size:20px;font-weight:600">${D.done} of ${D.total} done</div><div class="sub small">${habDay===today?'Today':parseKey(habDay).toLocaleDateString(undefined,{weekday:'long'})} · tap a habit's name to edit it</div></div></div></div>
+    ${sleepCardHTML()}
     ${fut?'<div class="empty">Future day — come back then.</div>':S.habitDefs.map((h,i)=>{ const val=habVal(h,habDay), hit=habitHit(h,habDay), st=habitStreak(h);
       const dots=[...Array(7)].map((_,j)=>{ const k=dkey(addDays(parseKey(habDay),j-6)); return `<i class="${habitHit(h,k)?'on':habitPart(h,k)>0?'p':''}"></i>`; }).join('');
       let ctl;
@@ -1294,6 +1310,7 @@ function renderHabits(v){
   $$('[data-hm]').forEach(b=>b.onclick=()=>{ const h=S.habitDefs[+b.dataset.hm]; setHabit(h.id,Math.max(0,(+habVal(h,habDay)||0)+(+b.dataset.dir)*(h.step||1)),habDay); render(); });
   $$('[data-hn]').forEach(i=>i.onchange=()=>{ const h=S.habitDefs[+i.dataset.hn], x=parseFloat(i.value); setHabit(h.id,isNaN(x)?null:x,habDay); render(); });
   $$('[data-he]').forEach(el=>el.onclick=()=>habitEdit(+el.dataset.he));
+  bindSleepCard();
 }
 function habitEdit(i){
   const isNew=i==null, h=isNew?{id:'h_'+uid(),name:'',icon:'⭐',type:'check',goal:1,unit:'',step:1}:{...S.habitDefs[i]};
@@ -3441,11 +3458,97 @@ function actEditSheet(id){
 }
 
 /* =====================================================================
+   SLEEP TIMER — tap when you go to bed, tap again when you wake;
+   rate the night, count wake-ups, tag what disturbed you, add notes.
+   Hours land on the morning's "Sleep" habit so streaks keep working.
+   ===================================================================== */
+const SLEEP_TAGS=['🚽 Bathroom','😣 Bad dream','🥵 Too hot','🥶 Too cold','🔊 Noise','🔄 Restless','☕ Late caffeine','🍺 Alcohol','🍔 Late meal','📱 Screens late','🤒 Sick','🐶 Kids / pets','💭 Stress','💪 Sore'];
+const SLEEP_Q=[['😫','Awful'],['😕','Poor'],['😐','OK'],['🙂','Good'],['😴','Great']];
+let sleepTick=null;
+const SL=()=>S.sleep||(S.sleep={active:null,log:[]});
+const hm=ms=>{ const m=Math.max(0,Math.round(ms/60000)); return `${Math.floor(m/60)}h ${z2(m%60)}m`; };
+const clockT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const dtLocal=t=>{ const d=new Date(t); return `${dkey(d)}T${z2(d.getHours())}:${z2(d.getMinutes())}`; };
+function syncSleepHabit(day){ // the "sleep" habit for a morning = total hours of nights that ended that day
+  const ms=SL().log.filter(n=>dkey(n.end)===day).reduce((a,n)=>a+(n.end-n.start),0);
+  S.habits[day]={...(S.habits[day]||{}), sleep:ms?Math.round(ms/360000)/10:null};
+}
+function sleepCardHTML(){
+  const s=SL(), goal=(S.habitDefs.find(h=>h.id==='sleep')||{}).goal||S.settings.sleepGoal||8;
+  const nights=[...Array(7)].map((_,i)=>{ const k=dkey(addDays(new Date(),i-6)), ns=s.log.filter(n=>dkey(n.end)===k);
+    return {k, d:parseKey(k), ms:ns.reduce((a,n)=>a+(n.end-n.start),0), id:ns.length?ns[ns.length-1].id:null}; });
+  const had=nights.filter(n=>n.ms), avg=had.length?had.reduce((a,n)=>a+n.ms,0)/had.length:0, mx=Math.max(goal*3600e3*1.25,...nights.map(n=>n.ms));
+  const last=s.log.length?s.log.reduce((a,b)=>b.end>a.end?b:a):null;
+  if(s.active) return `<div class="card sleepcard on"><div class="row between"><h2>🌙 Sleeping</h2><span class="sub small">since ${clockT(s.active.start)}</span></div>
+      <div class="sltime" id="slTime">${hm(Date.now()-s.active.start)}</div>
+      <button class="block slbtn wake" id="slWake">☀️ I'm awake</button>
+      <div class="row between" style="margin-top:10px"><button class="btn-ghost sub small" id="slNote" style="padding:6px 4px">📝 Note a wake-up</button><button class="btn-ghost sub small" id="slCancel" style="padding:6px 4px">Cancel</button></div>
+      ${s.active.notes?`<div class="sub small" style="white-space:pre-wrap;margin-top:4px">${esc(s.active.notes)}</div>`:''}</div>`;
+  return `<div class="card sleepcard"><div class="row between"><h2>🌙 Sleep</h2><span class="sub small">${had.length?`avg ${hm(avg)} · last 7 nights`:'goal '+goal+' h'}</span></div>
+    <button class="block slbtn" id="slStart">🌙 Going to sleep</button>
+    ${last?`<div class="tap row between" data-sle="${last.id}" style="margin-top:12px;gap:10px"><div style="min-width:0"><div style="font-weight:650">${dkey(last.end)===dkey()?'Last night':new Date(last.end).toLocaleDateString(undefined,{weekday:'long'})}: ${hm(last.end-last.start)} ${last.q?SLEEP_Q[last.q-1][0]:''}</div>
+        <div class="sub small">${clockT(last.start)} → ${clockT(last.end)}${last.wakes?` · woke ${last.wakes}×`:''}${last.tags&&last.tags.length?' · '+last.tags.map(t=>t.split(' ')[0]).join(''):''}</div></div><span class="muted">›</span></div>`:''}
+    <div class="slbars">${nights.map(n=>`<div class="${n.id?'tap':''}" ${n.id?`data-sle="${n.id}"`:''}><b>${n.ms?(n.ms/3600e3).toFixed(1):''}</b><i class="${n.ms>=goal*3600e3?'ok':''}" style="height:${n.ms?Math.max(4,n.ms/mx*64):3}px"></i><span>${DOW[n.d.getDay()]}</span></div>`).join('')}</div>
+    <div class="row between" style="margin-top:8px"><span class="sub small">Bright bars = ${goal} h goal met</span><button class="chip" id="slAdd" style="white-space:nowrap">＋ Add a night</button></div></div>`;
+}
+function bindSleepCard(){
+  const s=SL(); clearInterval(sleepTick); sleepTick=null;
+  if(s.active){ sleepTick=setInterval(()=>{ const el=$('#slTime'); if(!el||!SL().active){ clearInterval(sleepTick); sleepTick=null; return; } el.textContent=hm(Date.now()-SL().active.start); },15000);
+    $('#slWake').onclick=()=>sleepSheet(null,{start:s.active.start, end:Date.now(), notes:s.active.notes||'', wakes:s.active.wakes||0});
+    $('#slCancel').onclick=()=>{ if(confirm('Cancel tonight\'s sleep timer?')){ s.active=null; save(); render(); } };
+    $('#slNote').onclick=()=>{ s.active.wakes=(s.active.wakes||0)+1; const t=prompt(`Wake-up #${s.active.wakes} at ${clockT(Date.now())} — note (optional):`,'');
+      if(t===null){ s.active.wakes--; return; } s.active.notes=((s.active.notes||'')+`\n${clockT(Date.now())} woke${t.trim()?': '+t.trim():''}`).trim(); save(); render(); };
+  } else {
+    $('#slStart').onclick=()=>{ s.active={start:Date.now()}; save(); navigator.vibrate&&navigator.vibrate(40); toast('Sleep well 🌙 Tap “I\'m awake” in the morning'); render(); };
+    $('#slAdd').onclick=()=>{ const e=new Date(); e.setHours(7,0,0,0); if(e>new Date()) e.setDate(e.getDate()-1); sleepSheet(null,{start:+e-8*3600e3, end:+e}); };
+  }
+  $$('[data-sle]').forEach(el=>el.onclick=()=>sleepSheet(el.dataset.sle));
+}
+function sleepSheet(id,draft){
+  const s=SL(), old=id?s.log.find(n=>n.id===id):null; if(id&&!old) return;
+  const n={wakes:0,q:0,tags:[],notes:'',...(old||draft)}, fromTimer=!old&&!!s.active, oldDay=old?dkey(old.end):null;
+  sheet(`<h2>${old?'Edit night':fromTimer?'Good morning ☀️':'Log a night'}</h2>
+    <div class="sltime" id="ssDur" style="margin:0"></div><div class="sub small" id="ssWarn" style="text-align:center;margin-bottom:10px"></div>
+    <label class="f"><span>Fell asleep</span><input type="datetime-local" id="ssS" value="${dtLocal(n.start)}"></label>
+    <label class="f"><span>Woke up</span><input type="datetime-local" id="ssE" value="${dtLocal(n.end)}"></label>
+    <div class="sub small" style="margin:0 0 6px 4px">How did you sleep?</div>
+    <div class="slq" id="ssQ">${SLEEP_Q.map(([e,l],i)=>`<button data-q="${i+1}" class="${n.q===i+1?'on':''}"><span>${e}</span>${l}</button>`).join('')}</div>
+    <div class="row between" style="margin:14px 4px 6px"><span>Woke up during the night</span>
+      <div class="row" style="gap:8px"><button id="ssWm" style="width:40px;height:40px;padding:0;font-size:20px">−</button><b id="ssW" style="min-width:22px;text-align:center;font-size:18px">${n.wakes}</b><button id="ssWp" style="width:40px;height:40px;padding:0;font-size:20px">＋</button></div></div>
+    <div class="sub small" style="margin:8px 0 6px 4px">Anything affect it?</div>
+    <div class="chips" id="ssT" style="flex-wrap:wrap">${SLEEP_TAGS.map(t=>`<button class="chip ${n.tags.includes(t)?'on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px"><span>Notes</span><textarea id="ssN" rows="3" placeholder="Woke at 3 and couldn't get back to sleep, dreams, how you feel…">${esc(n.notes)}</textarea></label>
+    <button class="block btn-green" id="ssSave">Save</button>
+    <button class="block btn-ghost ${old?'red':'sub'}" id="ssDel" style="margin-top:4px">${old?'Delete this night':fromTimer?'Discard — don\'t save tonight':'Cancel'}</button>`, m=>{
+    const q=x=>m.querySelector(x);
+    const times=()=>({a:+new Date(q('#ssS').value), b:+new Date(q('#ssE').value)});
+    const upd=()=>{ const {a,b}=times(), d=b-a; q('#ssDur').textContent=isNaN(d)?'—':hm(d);
+      q('#ssWarn').textContent=isNaN(d)||d<=0?'Wake time must be after the time you fell asleep.':d>16*3600e3?'That\'s a long night — forgot to stop the timer? Adjust the wake time.':''; };
+    q('#ssS').oninput=upd; q('#ssE').oninput=upd; upd();
+    m.querySelectorAll('#ssQ [data-q]').forEach(b=>b.onclick=()=>{ n.q=n.q===+b.dataset.q?0:+b.dataset.q; m.querySelectorAll('#ssQ button').forEach(x=>x.classList.toggle('on',+x.dataset.q===n.q)); });
+    q('#ssWm').onclick=()=>{ n.wakes=Math.max(0,n.wakes-1); q('#ssW').textContent=n.wakes; };
+    q('#ssWp').onclick=()=>{ n.wakes++; q('#ssW').textContent=n.wakes; };
+    m.querySelectorAll('#ssT [data-t]').forEach(b=>b.onclick=()=>{ const t=b.dataset.t; n.tags=n.tags.includes(t)?n.tags.filter(x=>x!==t):[...n.tags,t]; b.classList.toggle('on'); });
+    q('#ssSave').onclick=()=>{ const {a,b}=times(); if(isNaN(a)||isNaN(b)||b<=a){ toast('Check the times'); return; }
+      const rec={id:old?old.id:'sl_'+uid(), start:a, end:b, q:n.q||0, wakes:n.wakes, tags:n.tags, notes:q('#ssN').value.trim()};
+      if(old) s.log[s.log.indexOf(old)]=rec; else s.log.push(rec);
+      if(fromTimer) s.active=null;
+      s.log.sort((x,y)=>x.start-y.start); syncSleepHabit(dkey(b)); if(oldDay&&oldDay!==dkey(b)) syncSleepHabit(oldDay);
+      save(); m.remove(); toast(`${hm(b-a)} of sleep logged`); render(); };
+    q('#ssDel').onclick=()=>{
+      if(old){ if(!confirm('Delete this night?')) return; s.log=s.log.filter(x=>x.id!==old.id); syncSleepHabit(oldDay); }
+      else if(fromTimer){ if(!confirm('Discard tonight without saving?')) return; s.active=null; }
+      save(); m.remove(); render(); };
+  });
+}
+
+/* =====================================================================
    BOOT
    ===================================================================== */
 $$('#nav button').forEach(b=>b.onclick=()=>{ if(b.dataset.tab==='workout') selDay=selDay||dkey(); go(b.dataset.tab); });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&rest.iv) tickRest(); });
 S.workouts.forEach(w=>{ if(w.prs==null||w.prs===0) w.prs=workoutPRs(w).length; });
+if(S.sleep&&S.sleep.active) tab='habits';
 if(S.active) tab='workout';
 if(S.track){ tab='workout'; sub={track:true}; }
 applyTheme();
