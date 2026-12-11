@@ -284,6 +284,43 @@ body{padding-bottom:calc(96px + var(--safe-b))}
 body.logging{padding-bottom:calc(178px + var(--safe-b))}
 body.logging::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(156px + var(--safe-b));background:var(--card);border-top:1px solid var(--line);z-index:9;pointer-events:none}
 body.logging #restbar{background:var(--card2)}
+/* runs log */
+.avatar.sm{width:40px;height:40px;border-radius:12px;font-size:17px}
+.act{border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0)),var(--card);padding:14px 14px 12px;margin-bottom:12px;overflow:hidden}
+.act-t{font-size:21px;font-weight:750;margin:12px 0 0;letter-spacing:-.01em;overflow-wrap:anywhere}
+.act-n{color:var(--ink2);font-size:14.5px;white-space:pre-wrap;margin-top:4px;overflow-wrap:anywhere}
+.act-s{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:12px}
+.act-s span{display:block;font-size:12px;color:var(--ink2)}
+.act-s b{font-size:19px;font-weight:700;white-space:nowrap} .act-s b small{font-size:13px;color:var(--ink2);font-weight:500}
+.media{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;margin:14px -14px 0;padding:0 14px;scroll-padding:0 14px;scrollbar-width:none;overscroll-behavior-x:contain}
+.media::-webkit-scrollbar{display:none}
+.media .slide{flex:0 0 86%;height:230px;border-radius:12px;overflow:hidden;background:var(--card2);scroll-snap-align:start;display:flex;align-items:center}
+.media.one .slide{flex-basis:100%}
+.media .slide>svg{width:100%;height:100%}
+.slide img,.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.slide.missing,.ph.missing{display:none}
+.smap{position:relative;width:100%;height:100%;overflow:hidden;background:#1b1d20}
+.smap svg{position:absolute;inset:0;width:100%;height:100%}
+.smap-t,.amap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85) saturate(.5)}
+.smap-c{position:absolute;right:6px;bottom:4px;font-size:9.5px;color:rgba(255,255,255,.55)}
+.amap{height:280px;border-radius:16px;overflow:hidden;background:var(--card2);margin-bottom:12px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.badges .chip{background:rgba(243,207,26,.12);color:var(--yellow);font-weight:600;font-size:12.5px}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:20px 4px 10px}
+.wbars{display:flex;gap:5px;align-items:flex-end;margin-top:8px}
+.wbars>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.wbars i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:var(--green-dim)}
+.wbars i.cur{background:var(--green)}
+.wbars span{font-size:10.5px;color:var(--muted);white-space:nowrap;height:13px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.pgrid .ph{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card2);padding:0}
+.lb{position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;animation:fade .15s}
+.lb-top{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + var(--safe-t)) 14px 10px}
+.lb-top button{padding:8px 12px;font-size:14px;background:#222}
+.lb-pager{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:var(--safe-b)}
+.lb-pager::-webkit-scrollbar{display:none}
+.lb-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-width:0}
+.lb-p img{max-width:100%;max-height:100%;object-fit:contain}
 </style>
 </head>
 <body>
@@ -299,6 +336,7 @@ body.logging #restbar{background:var(--card2)}
 <nav id="nav">
   <button data-tab="profile"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7.5" r="4.5"/><path d="M3.5 21c0-4.4 3.8-7.5 8.5-7.5s8.5 3.1 8.5 7.5z"/></svg>Profile</button>
   <button data-tab="workout"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8.5 3.2c1.7-.6 3.5.3 4 2l.6 2.1c2.3-.6 4.9-.2 6.7 1.4 2.2 1.9 2.6 5.1 1 7.6-1.4 2.2-4 3.5-6.8 3.5H8.2c-2.6 0-4.7-2.1-4.7-4.7 0-1.5.7-2.9 1.9-3.8L6.3 6c.3-1.3 1.1-2.4 2.2-2.8z"/></svg>Workout</button>
+  <button data-tab="runs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="4.3" r="2.3" fill="currentColor" stroke="none"/><path d="M6.5 9.8l3.6-2.4h4l2.4 3.4 3 .8"/><path d="M14.1 7.4l-2.6 6.2 3.6 2.8-1.2 5.1"/><path d="M11.5 13.6l-2.3 3.6H4.2"/></svg>Runs</button>
   <button data-tab="habits"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.3 14.2-4.2-4.2 1.5-1.5 2.7 2.7 5.6-5.6 1.5 1.5z"/></svg>Habits</button>
   <button data-tab="nutrition"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h1.6v6.2c0 .5.3.8.7.8V2H10v7c.4 0 .7-.3.7-.8V2h1.6v6.6c0 1.6-1.1 2.9-2.6 3.2V22H7.9V11.8C6.4 11.5 5.3 10.2 5.3 8.6V2zM17.5 2c1.9 0 3.2 2.6 3.2 5.8 0 2.4-.9 4.3-2.2 5V22h-2V12.8c-1.3-.7-2.2-2.6-2.2-5C14.3 4.6 15.6 2 17.5 2z"/></svg>Nutrition</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-5l1.5 3h-2.2L13 18h-2l-1.3 3H7.5L9 18H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm1.7 10.6 1.5 1 3.3-4.6 3 2.6 4.8-6-1.4-1.1-3.7 4.6-3-2.6z"/></svg>Stats</button>
@@ -1078,6 +1116,7 @@ function render(){
   if(tab==='profile') renderProfile(v);
   else if(tab==='workout') sub?.plan ? renderPlanner(v, sub.plan) : sub?.track ? renderTracker(v) : S.active && !sub ? renderLogger(v) : sub?.detail ? renderDetail(v, sub.detail) : renderWorkout(v);
   else if(tab==='nutrition') renderNutrition(v);
+  else if(tab==='runs') sub?.act ? renderActivity(v, sub.act) : renderRuns(v);
   else if(tab==='habits') renderHabits(v);
   else if(tab==='stats') renderStats(v);
   else if(tab==='settings') renderSettings(v);
@@ -1173,7 +1212,7 @@ function renderProfile(v){
   $('#openHab').onclick=()=>go('habits');
   $('#gpsStart').onclick=()=>S.track?go('workout',{track:true}):gpsTypeSheet();
   $('#planRoutes').onclick=routesSheet;
-  $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
+  $$('[data-act]').forEach(el=>el.onclick=()=>openActivity(el.dataset.act));
   $$('[data-sc]').forEach(el=>el.onclick=()=>wxSheet(+el.dataset.sc));
   if($('#scOn')) $('#scOn').onclick=()=>loadWx(true,true);
 }
@@ -1303,8 +1342,8 @@ function renderWorkout(v){
   if($('#restToday')) $('#restToday').onclick=()=>logRest(selDay);
   if($('#undoRest')) $('#undoRest').onclick=()=>{ S.restDays=S.restDays.filter(d=>d!==selDay); save(); render(); };
   $$('[data-open]').forEach(el=>el.onclick=()=>go('workout',{detail:el.dataset.open}));
-  $$('[data-act]').forEach(el=>el.onclick=()=>activitySheet(el.dataset.act));
-  $$('[data-delc]').forEach(b=>b.onclick=()=>{ if(confirm('Delete this cardio session?')){ S.cardio=S.cardio.filter(c=>c.id!==b.dataset.delc); save(); render(); } });
+  $$('[data-act]').forEach(el=>el.onclick=()=>openActivity(el.dataset.act));
+  $$('[data-delc]').forEach(b=>b.onclick=()=>{ if(confirm('Delete this cardio session?')){ deleteActivity(b.dataset.delc); render(); } });
 }
 
 /* ---------- workout detail ---------- */
@@ -2091,10 +2130,12 @@ function renderSettings(v){
   bindAlertsCard();
   $$('[data-acc]').forEach(b=>b.onclick=()=>{ st.accent=b.dataset.acc; save(); applyTheme(); render(); });
   $$('[data-bg]').forEach(b=>b.onclick=()=>{ st.bg=b.dataset.bg; save(); applyTheme(); render(); });
-  $('#exp').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})); a.download=`coach-backup-${dkey()}.json`; a.click(); };
+  $('#exp').onclick=async()=>{ let data=S; try{ const ph=await allPhotos(); if(Object.keys(ph).length) data={...S,_photos:ph}; }catch(_){}
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})); a.download=`coach-backup-${dkey()}.json`; a.click(); };
   $('#imp').onclick=()=>$('#impf').click();
   $('#impf').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ const d=JSON.parse(await f.text()); if(d.v!==2||!Array.isArray(d.workouts)) throw 0;
-      if(confirm(`Replace everything with this backup (${d.workouts.length} workouts)?`)){ S={...seedState(),...d}; save(); applyTheme(); toast('Backup restored'); render(); } }catch(_){ alert('That file is not a Coach v2 backup.'); } };
+      if(confirm(`Replace everything with this backup (${d.workouts.length} workouts)?`)){ const ph=d._photos; d._photos=undefined; S={...seedState(),...d}; save(); applyTheme();
+        if(ph) await restorePhotos(ph); toast('Backup restored'); render(); } }catch(_){ alert('That file is not a Coach v2 backup.'); } };
   $('#wipe').onclick=()=>{ if(confirm('Erase everything you logged here and go back to the imported Arrow starting data? This cannot be undone.')){ S=seedState(); save(); applyTheme(); go('profile'); } };
 }
 
@@ -2248,7 +2289,7 @@ function finishTrack(){
   const min=Math.max(0.1,Math.round(mov/6)/10), est=cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0);
   const c={id:uid(), date:dkey(T.start), type:T.type, min, dist:+mi.toFixed(2), cal:est.cal, est:true, gps:true, startAt:T.start,
     splits:T.splits, plan:T.planId||undefined, gain:climbFt(T.points), route:downsample(T.points)};
-  S.cardio.push(c); S.track=null; save(); selDay=c.date; go('profile'); activitySheet(c.id);
+  S.cardio.push(c); S.track=null; save(); selDay=c.date; openActivity(c.id,{tab:'runs',sub:null});
 }
 /* ---------- tracked-activity details (map + stats) ---------- */
 function loadLeaflet(){
@@ -2256,35 +2297,6 @@ function loadLeaflet(){
   return new Promise(res=>{ const css=document.createElement('link'); css.rel='stylesheet'; css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
     const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=()=>res(!!window.L); s.onerror=()=>res(false); document.head.appendChild(s);
     setTimeout(()=>res(!!window.L),8000); });
-}
-function activitySheet(id){
-  const c=S.cardio.find(x=>x.id===id); if(!c) return;
-  const mi=c.dist||0, sec=c.min*60, est=cardioCalories(c.type,c.min,mi,c.intensity||'moderate',c.hr||0);
-  const best=c.splits&&c.splits.length?Math.min(...c.splits):null, smax=c.splits&&c.splits.length?Math.max(...c.splits):1;
-  sheet(`<div class="row between"><div><div class="eyebrow">${(GPS_TYPES[c.type]||{icon:'🏁'}).icon} ${new Date(c.startAt||parseKey(c.date)).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}${c.startAt?' · '+new Date(c.startAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</div>
-      <h2 style="margin:2px 0 10px">${esc(c.type)}${c.gps?' · GPS':''}</h2></div></div>
-    ${c.route&&c.route.length>1?`<div id="amap" class="nodrag" style="height:260px;border-radius:16px;overflow:hidden;background:var(--card2);margin-bottom:12px">${routeSVG(c.route,{h:260})}</div>`:''}
-    <div class="tiles three" style="gap:8px">
-      <div class="tile"><div class="lbl">Distance</div><div class="val">${mi?mi.toFixed(2):'—'}</div><div class="sub small">miles</div></div>
-      <div class="tile"><div class="lbl">Time</div><div class="val">${sec>=3600?Math.floor(sec/3600)+':'+mmss(sec%3600).padStart(5,'0'):mmss(sec)}</div><div class="sub small">moving</div></div>
-      <div class="tile"><div class="lbl">Avg pace</div><div class="val">${paceTxt(sec,mi)}</div><div class="sub small">/mi${mi?` · ${(mi/(sec/3600)).toFixed(1)} mph`:''}</div></div>
-      <div class="tile"><div class="lbl">Calories</div><div class="val">${(c.cal||est.cal).toLocaleString()}</div><div class="sub small">${c.est?'estimated':'from watch'}</div></div>
-      <div class="tile"><div class="lbl">Best mile</div><div class="val">${best?mmss(best):'—'}</div><div class="sub small">split</div></div>
-      <div class="tile"><div class="lbl">Climb</div><div class="val">${c.gain!=null?c.gain:'—'}</div><div class="sub small">ft</div></div></div>
-    <div class="card tight" style="background:var(--card);margin-top:12px"><b>How calories were estimated</b><div class="sub small" style="margin-top:4px">${esc(est.how)}${!(S.profile.age&&S.profile.heightIn&&S.profile.sex)?' — add age, height and sex in Settings for a personal estimate.':''}</div></div>
-    ${c.splits&&c.splits.length?`<div class="card tight" style="background:var(--card)"><b>Splits</b>${c.splits.map((s,i)=>`<div class="row" style="gap:10px;margin-top:8px"><span class="sub small" style="width:46px">Mile ${i+1}</span>
-        <div class="grow" style="height:10px;border-radius:5px;background:var(--card3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(s/smax*100)}%;background:${s===best?'var(--green)':'var(--green-soft)'};border-radius:5px"></i></div><b style="width:48px;text-align:right">${mmss(s)}</b></div>`).join('')}</div>`:''}
-    <div class="row" style="margin-top:6px"><button class="grow btn-ghost red" id="adel">Delete</button><button class="grow btn-green" data-close>Done</button></div>`, m=>{
-    m.querySelector('#adel').onclick=()=>{ if(confirm('Delete this activity?')){ S.cardio=S.cardio.filter(x=>x.id!==id); save(); m.remove(); render(); } };
-    if(c.route&&c.route.length>1) loadLeaflet().then(ok=>{ const el=m.querySelector('#amap'); if(!ok||!el||!document.body.contains(el)) return;
-      el.innerHTML=''; const map=L.map(el,{zoomControl:false,attributionControl:true});
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-      const ll=c.route.map(p=>[p[0],p[1]]), col=getComputedStyle(document.documentElement).getPropertyValue('--green').trim()||'#34c84a';
-      const line=L.polyline(ll,{color:col,weight:5,opacity:.95}).addTo(map);
-      L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).addTo(map);
-      L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ee3b36',fillOpacity:1}).addTo(map);
-      map.fitBounds(line.getBounds(),{padding:[22,22]}); });
-  });
 }
 function runsCard(){
   const list=[...S.cardio].filter(c=>c.dist||c.gps).sort((a,b)=>(b.startAt||+parseKey(b.date))-(a.startAt||+parseKey(a.date)));
@@ -2294,7 +2306,7 @@ function runsCard(){
         <div style="width:92px;height:72px;border-radius:12px;background:var(--card2);flex-shrink:0;overflow:hidden">${last.route&&last.route.length>1?routeSVG(last.route,{w:92,h:72,stroke:3,dots:false}):'<div style="font-size:30px;text-align:center;line-height:72px">'+((GPS_TYPES[last.type]||{icon:'🏁'}).icon)+'</div>'}</div>
         <div class="grow" style="min-width:0"><div style="font-weight:650">${esc(last.type)} · ${new Date(last.startAt||parseKey(last.date)).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</div>
           <div style="font-size:20px;font-weight:700;margin:2px 0">${(last.dist||0).toFixed(2)} mi <span class="sub" style="font-size:14px;font-weight:500">· ${paceTxt(last.min*60,last.dist)}/mi</span></div>
-          <div class="sub small">${mmss(last.min*60)} · ${(last.cal||0).toLocaleString()} cal · tap for map</div></div></div>
+          <div class="sub small">${mmss(last.min*60)} · ${(last.cal||0).toLocaleString()} cal · tap for map & photos</div></div></div>
       ${list.slice(1,4).map(c=>`<div class="li tap row between" data-act="${c.id}" style="font-size:15px"><span>${(GPS_TYPES[c.type]||{icon:'🏁'}).icon} ${new Date(c.startAt||parseKey(c.date)).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><span>${(c.dist||0).toFixed(2)} mi · ${paceTxt(c.min*60,c.dist)}/mi</span></div>`).join('')}
       <div class="sub small" style="margin-top:8px">This week: ${wkMi.toFixed(1)} mi over ${wk.length} ${wk.length===1?'activity':'activities'}</div>`
      :`<div class="sub small" style="margin-top:8px">Track a run, walk, hike or ride with your phone's GPS — distance, pace, splits, route map and calories.</div>`}</div>`;
@@ -2861,6 +2873,285 @@ function updatePlanRun(force){
       if(notifySupported()&&Notification.permission==='granted') notify(msg[0],msg[1],'coach-route'); }
   }
   PR.lastFlags=flags;
+}
+
+/* =====================================================================
+   RUNS — activity log in the style of a running feed: every run, walk,
+   hike and ride in order, with stats, maps, achievements and photos.
+   Photos live in IndexedDB (too big for localStorage); activities keep their ids.
+   ===================================================================== */
+const RUN_TYPES=Object.keys(GPS_TYPES);
+const RUN_NOUN={Run:'run',Walk:'walk',Hike:'hike',Bike:'ride'};
+let runFilter='All', runShown=25, actBack=null, mapIO=null;
+const isLogAct=c=>!!(GPS_TYPES[c.type]||c.dist||c.gps);
+const actTime=c=>c.startAt||+parseKey(c.date);
+const actIcon=c=>(GPS_TYPES[c.type]||{icon:'🏁'}).icon;
+function defaultTitle(type,at){ const n={Run:'Run',Walk:'Walk',Hike:'Hike',Bike:'Ride'}[type]||type; if(!at) return n;
+  const h=new Date(at).getHours(); return `${h<5?'Night':h<12?'Morning':h<17?'Afternoon':h<21?'Evening':'Night'} ${n}`; }
+const actTitle=c=>c.title||defaultTitle(c.type,c.startAt);
+function actWhen(c){ const d=new Date(actTime(c)), dd=dayDiff(d,new Date());
+  const day=dd===0?'Today':dd===1?'Yesterday':d.toLocaleDateString(undefined,{month:'long',day:'numeric',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})});
+  return c.startAt?`${day} at ${d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:day; }
+function actStats(c){ const mi=+c.dist||0, sec=Math.round((+c.min||0)*60); return {mi, sec, pace:mi>0.01&&sec?sec/mi:null, mph:mi>0.01&&sec?mi/(sec/3600):null}; }
+const hms=sec=>{ sec=Math.round(sec); return sec>=3600?`${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m`:`${Math.floor(sec/60)}m ${z2(sec%60)}s`; };
+const speedLbl=c=>c.type==='Bike'?'Avg speed':'Pace';
+const speedVal=(c,s=actStats(c))=>c.type==='Bike'?(s.mph?`${s.mph.toFixed(1)} <small>mph</small>`:'—'):(s.pace?`${mmss(s.pace)} <small>/mi</small>`:'—');
+
+/* ---------- photo store (IndexedDB) ---------- */
+const MEDIA={db:null, urls:{}};
+function mediaDB(){ if(!MEDIA.db) MEDIA.db=new Promise((res,rej)=>{ const r=indexedDB.open('coach-media',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('photos'); r.onsuccess=()=>res(r.result); r.onerror=()=>{ MEDIA.db=null; rej(r.error); }; }); return MEDIA.db; }
+async function idbDo(mode,fn){ const db=await mediaDB(); return new Promise((res,rej)=>{ const tx=db.transaction('photos',mode), r=fn(tx.objectStore('photos'));
+  tx.oncomplete=()=>res(r&&r.result); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }); }
+const photoPut=(id,blob)=>idbDo('readwrite',s=>s.put(blob,id));
+const photoGet=id=>idbDo('readonly',s=>s.get(id));
+function photoDel(id){ if(MEDIA.urls[id]){ URL.revokeObjectURL(MEDIA.urls[id]); delete MEDIA.urls[id]; } return idbDo('readwrite',s=>s.delete(id)); }
+async function photoURL(id){ if(MEDIA.urls[id]) return MEDIA.urls[id]; const b=await photoGet(id); return b?(MEDIA.urls[id]=URL.createObjectURL(b)):null; }
+function hydratePhotos(root=document){ root.querySelectorAll('img[data-ph]:not([src])').forEach(async im=>{
+  const u=await photoURL(im.dataset.ph).catch(()=>null); if(u) im.src=u; else im.closest('.ph,.slide')?.classList.add('missing'); }); }
+async function shrinkPhoto(file,max=1600){ // phone photos are 3–6 MB; keep a ~300 KB JPEG
+  const url=URL.createObjectURL(file);
+  try{ const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url; });
+    const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)), w=Math.round(img.naturalWidth*k), h=Math.round(img.naturalHeight*k);
+    const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h);
+    return await new Promise(res=>cv.toBlob(b=>res(b||file),'image/jpeg',0.82));
+  }catch(e){ return file; }finally{ URL.revokeObjectURL(url); } }
+async function addPhotos(c,files){ const ids=[];
+  for(const f of files){ if(!/^image\//.test(f.type)&&!/\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name)) continue;
+    const id='ph_'+uid(); await photoPut(id, await shrinkPhoto(f)); ids.push(id); }
+  c.photos=[...(c.photos||[]),...ids]; save(); return ids.length; }
+const blobToDataURL=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); });
+async function allPhotos(){ const out={}; for(const id of S.cardio.flatMap(c=>c.photos||[])){ try{ const b=await photoGet(id); if(b) out[id]=await blobToDataURL(b); }catch(e){} } return out; }
+async function restorePhotos(m){ let n=0; for(const [id,u] of Object.entries(m||{})){ try{ await photoPut(id, await (await fetch(u)).blob()); n++; }catch(e){} } return n; }
+function deleteActivity(id){ const c=S.cardio.find(x=>x.id===id); if(!c) return;
+  (c.photos||[]).forEach(p=>photoDel(p).catch(()=>{})); S.cardio=S.cardio.filter(x=>x.id!==id); save(); }
+
+/* ---------- records & achievements (computed in date order, per activity type) ---------- */
+function runRecords(){
+  const ach={}, best={};
+  for(const c of S.cardio.filter(isLogAct).sort((a,b)=>actTime(a)-actTime(b))){
+    const s=actStats(c), b=best[c.type]||(best[c.type]={n:0,dist:null,pace:null,mile:null,gain:null}), a=[], nn=RUN_NOUN[c.type]||'activity';
+    const mile=c.splits&&c.splits.length?Math.min(...c.splits):null;
+    if(!b.n) a.push(['🎉',`First ${nn} logged`]);
+    else {
+      if(s.mi>=1&&(!b.dist||s.mi>b.dist.v)) a.push(['🏆',`Longest ${nn} yet`]);
+      if(s.pace&&s.mi>=1&&b.pace&&s.pace<b.pace.v) a.push(['⚡',c.type==='Bike'?'Fastest ride yet':'Fastest pace yet']);
+      if(mile&&b.mile&&mile<b.mile.v) a.push(['🥇','Best mile split']);
+      if(c.gain>=50&&(!b.gain||c.gain>b.gain.v)) a.push(['⛰️','Most climbing yet']);
+    }
+    b.n++;
+    if(s.mi&&(!b.dist||s.mi>b.dist.v)) b.dist={v:s.mi,id:c.id};
+    if(s.pace&&s.mi>=1&&(!b.pace||s.pace<b.pace.v)) b.pace={v:s.pace,id:c.id};
+    if(mile&&(!b.mile||mile<b.mile.v)) b.mile={v:mile,id:c.id};
+    if(c.gain&&(!b.gain||c.gain>b.gain.v)) b.gain={v:c.gain,id:c.id};
+    ach[c.id]=a;
+  }
+  return {ach,best};
+}
+
+/* ---------- static map: OpenStreetMap tiles behind the route, no Leaflet needed ---------- */
+function mercator(la,lo,z){ const s=256*2**z, r=la*Math.PI/180; return [(lo+180)/360*s, (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*s]; }
+function staticMap(pts,w=320,h=230,{stroke=4}={}){
+  const la=pts.map(p=>p[0]), lo=pts.map(p=>p[1]), N=Math.max(...la), Sth=Math.min(...la), W=Math.min(...lo), E=Math.max(...lo), pad=28;
+  let z=17; for(;z>3;z--){ const a=mercator(N,W,z), b=mercator(Sth,E,z); if(b[0]-a[0]<=w-2*pad&&b[1]-a[1]<=h-2*pad) break; }
+  const a=mercator(N,W,z), b=mercator(Sth,E,z), x0=(a[0]+b[0])/2-w/2, y0=(a[1]+b[1])/2-h/2, n=2**z;
+  // tiles reach past the viewBox so a wider or taller box still shows map, not blank edges
+  const ex=w*0.25, ey=h*0.35; let tiles='';
+  for(let tx=Math.floor((x0-ex)/256); tx<=Math.floor((x0+w+ex)/256); tx++) for(let ty=Math.floor((y0-ey)/256); ty<=Math.floor((y0+h+ey)/256); ty++){
+    if(ty<0||ty>=n) continue;
+    tiles+=`<image href="https://tile.openstreetmap.org/${z}/${((tx%n)+n)%n}/${ty}.png" x="${(tx*256-x0).toFixed(1)}" y="${(ty*256-y0).toFixed(1)}" width="256.6" height="256.6" onerror="this.remove()"/>`; }
+  const xy=pts.map(p=>{ const q=mercator(p[0],p[1],z); return [(q[0]-x0).toFixed(1),(q[1]-y0).toFixed(1)]; });
+  const d=xy.map((q,i)=>(i?'L':'M')+q.join(',')).join(''), s=xy[0], e=xy[xy.length-1], vb=`viewBox="0 0 ${w} ${h}" overflow="visible"`;
+  return `<div class="smap"><svg class="smap-t" ${vb}>${tiles}</svg><svg class="smap-r" ${vb}>
+    <path d="${d}" fill="none" style="stroke:rgba(0,0,0,.45)" stroke-width="${stroke+3}" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${d}" fill="none" style="stroke:var(--orange)" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${s[0]}" cy="${s[1]}" r="${stroke+2}" style="fill:#2fd06b" stroke="#fff" stroke-width="2"/><circle cx="${e[0]}" cy="${e[1]}" r="${stroke+2}" style="fill:var(--red)" stroke="#fff" stroke-width="2"/></svg>
+    <span class="smap-c">© OpenStreetMap</span></div>`;
+}
+function observeMaps(root){ // fill feed maps only as they scroll near, so a long log doesn't fetch hundreds of tiles
+  const els=[...root.querySelectorAll('[data-smap]')]; if(!els.length) return;
+  const fill=el=>{ const c=S.cardio.find(x=>x.id===el.dataset.smap); el.removeAttribute('data-smap'); if(c&&c.route&&c.route.length>1) el.innerHTML=staticMap(c.route); };
+  if(!('IntersectionObserver' in window)) return els.forEach(fill);
+  mapIO&&mapIO.disconnect();
+  mapIO=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ mapIO.unobserve(e.target); fill(e.target); } }),{rootMargin:'400px 0px'});
+  els.forEach(el=>mapIO.observe(el));
+}
+
+/* ---------- feed ---------- */
+function actCard(c,badges){
+  const s=actStats(c), name=S.profile.name||'You', ph=c.photos||[], hasMap=c.route&&c.route.length>1;
+  const media=[...(hasMap?[`<div class="slide map" data-smap="${c.id}">${routeSVG(c.route,{w:320,h:230,stroke:3.5})}</div>`]:[]),
+    ...ph.map(id=>`<div class="slide"><img data-ph="${id}" alt=""></div>`)];
+  return `<article class="act tap" data-actopen="${c.id}">
+    <div class="row" style="gap:10px"><div class="avatar sm">${esc(name[0].toUpperCase())}</div>
+      <div class="grow" style="min-width:0"><b style="font-size:15px">${esc(name)}</b><div class="sub small">${actIcon(c)} ${esc(actWhen(c))}${c.gps?' · GPS':''}</div></div></div>
+    <h2 class="act-t">${esc(actTitle(c))}</h2>
+    ${c.notes?`<div class="act-n">${esc(c.notes)}</div>`:''}
+    <div class="act-s"><div><span>Distance</span><b>${s.mi?s.mi.toFixed(2)+' <small>mi</small>':'—'}</b></div><div><span>${speedLbl(c)}</span><b>${speedVal(c,s)}</b></div>
+      <div><span>Time</span><b>${s.sec?hms(s.sec):'—'}</b></div>${c.gain?`<div><span>Elev gain</span><b>${c.gain} <small>ft</small></b></div>`:''}</div>
+    ${media.length?`<div class="media${media.length===1?' one':''}">${media.join('')}</div>`:''}
+    ${badges.length?`<div class="badges">${badges.map(([i,t])=>`<span class="chip">${i} ${esc(t)}</span>`).join('')}</div>`:''}
+  </article>`;
+}
+function weekBars(list){
+  const w0=sunday(new Date()), weeks=[...Array(12)].map((_,i)=>{ const from=addDays(w0,(i-11)*7), to=addDays(from,7);
+    return {from, mi:list.filter(c=>{ const t=actTime(c); return t>=+from&&t<+to; }).reduce((a,c)=>a+(+c.dist||0),0)}; });
+  const mx=Math.max(...weeks.map(w=>w.mi));
+  return `<div class="row between sub small" style="margin-top:14px"><span>Last 12 weeks</span><span>${mx?`peak ${mx.toFixed(1)} mi`:''}</span></div>
+    <div class="wbars">${weeks.map((w,i)=>`<div><i class="${i===11?'cur':''}" style="height:${Math.max(3,mx?w.mi/mx*60:0)}px"></i><span>${i%4===3?(i===11?'This wk':`${w.from.getMonth()+1}/${w.from.getDate()}`):''}</span></div>`).join('')}</div>`;
+}
+function renderRuns(v){
+  const all=S.cardio.filter(isLogAct).sort((a,b)=>actTime(b)-actTime(a));
+  const list=runFilter==='All'?all:all.filter(c=>c.type===runFilter);
+  const {ach,best}=runRecords(), yr=new Date().getFullYear();
+  const sum=a=>({n:a.length, mi:a.reduce((x,c)=>x+(+c.dist||0),0), sec:a.reduce((x,c)=>x+(+c.min||0)*60,0), gain:a.reduce((x,c)=>x+(+c.gain||0),0)});
+  const W=sum(list.filter(c=>actTime(c)>=+sunday(new Date()))), Y=sum(list.filter(c=>new Date(actTime(c)).getFullYear()===yr));
+  const pbT=runFilter==='All'?(best.Run?'Run':Object.keys(best)[0]):runFilter, pb=pbT&&best[pbT];
+  const pbTile=(l,x,f)=>`<div class="tile${x?' tap':''}"${x?` data-actopen="${x.id}"`:''}><div class="lbl">${l}</div><div class="val">${x?f(x):'—'}</div></div>`;
+  let feed='', lastM='';
+  for(const c of list.slice(0,runShown)){
+    const d=new Date(actTime(c)), mk=d.getFullYear()*12+d.getMonth();
+    if(mk!==lastM){ lastM=mk; const ms=sum(list.filter(x=>{ const t=new Date(actTime(x)); return t.getFullYear()*12+t.getMonth()===mk; }));
+      feed+=`<div class="mhead"><h3>${d.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h3><span class="sub small">${ms.n} ${ms.n===1?'activity':'activities'} · ${ms.mi.toFixed(1)} mi</span></div>`; }
+    feed+=actCard(c,ach[c.id]||[]);
+  }
+  v.innerHTML=`<div class="top"><div><div class="eyebrow">Activity log</div><h1>Runs</h1></div>
+      <div class="row"><button class="round" id="rnAdd" aria-label="Add an activity by hand" style="font-size:24px">＋</button>
+        <button class="btn-green" id="rnRec" style="padding:13px 16px;font-size:16px">${S.track?'● Tracking':'📍 Record'}</button></div></div>
+    <div class="chips" id="rnF" style="margin-bottom:12px">${['All',...RUN_TYPES].map(t=>`<button class="chip ${t===runFilter?'on':''}" data-f="${t}">${t==='All'?'All':GPS_TYPES[t].icon+' '+t}</button>`).join('')}</div>
+    <div class="card"><div class="row between"><h2>This week</h2><span class="sub small">${Y.mi.toFixed(Y.mi<100?1:0)} mi in ${yr} · ${Y.n} ${Y.n===1?'activity':'activities'}</span></div>
+      <div class="act-s"><div><span>Distance</span><b>${W.mi.toFixed(1)} <small>mi</small></b></div><div><span>Time</span><b>${W.sec?dur(W.sec/60):'0m'}</b></div>
+        <div><span>Elev gain</span><b>${Math.round(W.gain)} <small>ft</small></b></div><div><span>Activities</span><b>${W.n}</b></div></div>
+      ${weekBars(list)}</div>
+    ${pb?`<div class="card"><div class="row between"><h2>Personal bests</h2><span class="sub small">${GPS_TYPES[pbT]?GPS_TYPES[pbT].icon+' ':''}${esc(pbT)}</span></div>
+      <div class="tiles" style="margin-top:12px">${pbTile('Longest',pb.dist,x=>x.v.toFixed(2)+' <small>mi</small>')}
+        ${pbTile(pbT==='Bike'?'Fastest avg':'Fastest pace',pb.pace,x=>pbT==='Bike'?(3600/x.v).toFixed(1)+' <small>mph</small>':mmss(x.v)+' <small>/mi</small>')}
+        ${pbTile('Best mile',pb.mile,x=>mmss(x.v))}${pbTile('Most climb',pb.gain,x=>x.v+' <small>ft</small>')}</div></div>`:''}
+    ${list.length?feed:`<div class="card" style="text-align:center;padding:28px 18px"><div style="font-size:42px">${runFilter==='All'?'🏃':GPS_TYPES[runFilter].icon}</div>
+      <h2 style="margin:8px 0 4px">No ${runFilter==='All'?'activities':(RUN_NOUN[runFilter]+'s')} yet</h2>
+      <div class="sub small">Record one with GPS, or add one by hand with ＋. Each shows up here with its map, stats and photos.</div></div>`}
+    ${list.length>runShown?`<button class="block" id="rnMore" style="margin-top:4px">Show older activities</button>`:''}
+    <div style="height:10px"></div>`;
+  $('#rnRec').onclick=()=>S.track?go('workout',{track:true}):gpsTypeSheet();
+  $('#rnAdd').onclick=()=>actEditSheet(null);
+  $$('#rnF [data-f]').forEach(b=>b.onclick=()=>{ runFilter=b.dataset.f; runShown=25; render(); });
+  if($('#rnMore')) $('#rnMore').onclick=()=>{ runShown+=25; render(); };
+  $$('[data-actopen]').forEach(el=>el.onclick=()=>openActivity(el.dataset.actopen));
+  hydratePhotos(v); observeMaps(v);
+}
+
+/* ---------- one activity ---------- */
+function openActivity(id,back){ actBack=back||{tab, sub, y:window.scrollY}; go('runs',{act:id}); }
+function elevChart(pts){
+  const a=pts.filter(p=>p[3]!=null); if(a.length<10) return '';
+  let d=0; const xs=[0]; for(let i=1;i<a.length;i++){ d+=hav(a[i-1],a[i]); xs.push(d); } if(d<50) return '';
+  const ys=a.map((_,i)=>{ let s=0,n=0; for(let j=Math.max(0,i-3);j<=Math.min(a.length-1,i+3);j++){ s+=a[j][3]; n++; } return s/n*3.281; });
+  const lo=Math.min(...ys), hi=Math.max(...ys), span=Math.max(hi-lo,30), Wd=340, H=110, X=x=>(x/d*Wd).toFixed(1), Y=y=>(H-4-(y-lo)/span*(H-14)).toFixed(1);
+  const line=xs.map((x,i)=>(i?'L':'M')+X(x)+','+Y(ys[i])).join('');
+  return `<div class="card"><div class="row between"><h2>Elevation</h2><span class="sub small">${Math.round(lo)}–${Math.round(hi)} ft</span></div>
+    <svg viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none" style="width:100%;height:110px;display:block;margin-top:10px"><path d="${line}L${Wd},${H}L0,${H}Z" style="fill:rgba(var(--green-rgb),.2)"/>
+      <path d="${line}" fill="none" style="stroke:var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="row between sub small" style="margin-top:4px"><span>0 mi</span><span>${(d/MI).toFixed(2)} mi</span></div></div>`;
+}
+function renderActivity(v,id){
+  const c=S.cardio.find(x=>x.id===id); if(!c){ go('runs'); return; }
+  const s=actStats(c), est=cardioCalories(c.type,c.min,s.mi,c.intensity||'moderate',c.hr||0), badges=runRecords().ach[id]||[];
+  const sp=c.splits||[], best=sp.length?Math.min(...sp):null, smax=sp.length?Math.max(...sp):1, ph=c.photos||[], hasMap=c.route&&c.route.length>1;
+  v.innerHTML=`<div class="top" style="align-items:center"><div class="row" style="gap:12px"><button class="round" id="aBack" aria-label="Back" style="flex-shrink:0">${ICON.back}</button>
+      <div style="min-width:0"><div class="eyebrow">${actIcon(c)} ${esc(actWhen(c))}${c.gps?' · GPS':''}</div><h1 style="font-size:25px">${esc(actTitle(c))}</h1></div></div>
+      <button class="round" id="aEdit" aria-label="Edit">${ICON.pencil}</button></div>
+    ${c.notes?`<div class="act-n" style="margin:-4px 4px 12px">${esc(c.notes)}</div>`:''}
+    ${hasMap?`<div id="amap" class="nodrag amap">${staticMap(c.route,360,280)}</div>`:''}
+    <div class="tiles three" style="gap:8px">
+      <div class="tile"><div class="lbl">Distance</div><div class="val">${s.mi?s.mi.toFixed(2):'—'}</div><div class="sub small">miles</div></div>
+      <div class="tile"><div class="lbl">${speedLbl(c)}</div><div class="val">${c.type==='Bike'?(s.mph?s.mph.toFixed(1):'—'):(s.pace?mmss(s.pace):'—')}</div><div class="sub small">${c.type==='Bike'?'mph':`/mi${s.mph?` · ${s.mph.toFixed(1)} mph`:''}`}</div></div>
+      <div class="tile"><div class="lbl">Time</div><div class="val">${s.sec>=3600?Math.floor(s.sec/3600)+':'+mmss(s.sec%3600).padStart(5,'0'):mmss(s.sec)}</div><div class="sub small">moving</div></div>
+      <div class="tile"><div class="lbl">Elev gain</div><div class="val">${c.gain!=null?c.gain:'—'}</div><div class="sub small">ft</div></div>
+      <div class="tile"><div class="lbl">Calories</div><div class="val">${(c.cal||est.cal||0).toLocaleString()}</div><div class="sub small">${c.est===false?'from watch':'estimated'}</div></div>
+      <div class="tile"><div class="lbl">${best?'Best mile':'Avg HR'}</div><div class="val">${best?mmss(best):c.hr||'—'}</div><div class="sub small">${best?'split':'bpm'}</div></div></div>
+    ${badges.length?`<div class="badges" style="margin-top:12px">${badges.map(([i,t])=>`<span class="chip">${i} ${esc(t)}</span>`).join('')}</div>`:''}
+    <div class="card" style="margin-top:12px"><div class="row between"><h2>Photos${ph.length?` <span class="sub" style="font-weight:500">${ph.length}</span>`:''}</h2>
+        <label class="chip tap" style="padding:8px 12px;position:relative">📷 Add photos<input type="file" id="aPh" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label></div>
+      ${ph.length?`<div class="pgrid">${ph.map((p,i)=>`<button class="ph" data-phi="${i}" aria-label="Open photo ${i+1}"><img data-ph="${p}" alt=""></button>`).join('')}</div>`
+        :`<div class="sub small" style="margin-top:8px">Add photos from your ${RUN_NOUN[c.type]||'activity'}. They're kept on this phone and included in backups.</div>`}</div>
+    ${hasMap?elevChart(c.route):''}
+    ${sp.length?`<div class="card"><h2 style="margin-bottom:4px">Splits</h2>${sp.map((x,i)=>`<div class="row" style="gap:10px;margin-top:8px"><span class="sub small" style="width:46px">Mile ${i+1}</span>
+        <div class="grow" style="height:10px;border-radius:5px;background:var(--card3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(x/smax*100)}%;background:${x===best?'var(--green)':'var(--green-soft)'};border-radius:5px"></i></div><b style="width:48px;text-align:right">${mmss(x)}</b></div>`).join('')}</div>`:''}
+    ${est.how?`<div class="card tight"><b>How calories were estimated</b><div class="sub small" style="margin-top:4px">${esc(est.how)}${!(S.profile.age&&S.profile.heightIn&&S.profile.sex)?' — add age, height and sex in Settings for a personal estimate.':''}</div></div>`:''}
+    <button class="block btn-ghost red" id="aDel">Delete activity</button><div style="height:10px"></div>`;
+  $('#aBack').onclick=()=>{ const b=actBack||{tab:'runs',sub:null}; actBack=null; go(b.tab,b.sub); if(b.y) window.scrollTo(0,b.y); };
+  $('#aEdit').onclick=()=>actEditSheet(id);
+  $('#aDel').onclick=()=>{ if(confirm('Delete this activity and its photos?')){ deleteActivity(id); $('#aBack').onclick(); } };
+  $('#aPh').onchange=async e=>{ const f=[...e.target.files]; if(!f.length) return; toast('Adding photos…');
+    try{ const n=await addPhotos(c,f); toast(n?`${n} photo${n===1?'':'s'} added`:'No photos in that selection'); }catch(err){ toast('Couldn\'t save the photos'); }
+    if(tab==='runs'&&sub&&sub.act===id) render(); };
+  $$('[data-phi]').forEach(b=>b.onclick=()=>lightbox(c,+b.dataset.phi));
+  hydratePhotos(v);
+  if(hasMap) loadLeaflet().then(ok=>{ const el=$('#amap'); if(!ok||!el||!(tab==='runs'&&sub&&sub.act===id)) return;
+    el.innerHTML=''; const map=L.map(el,{zoomControl:false,attributionControl:true});
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    const ll=c.route.map(p=>[p[0],p[1]]), col=getComputedStyle(document.documentElement).getPropertyValue('--orange').trim()||'#ff6b14';
+    const line=L.polyline(ll,{color:col,weight:5,opacity:.95}).addTo(map);
+    L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:'#2fd06b',fillOpacity:1}).addTo(map);
+    L.circleMarker(ll[ll.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ee3b36',fillOpacity:1}).addTo(map);
+    map.fitBounds(line.getBounds(),{padding:[22,22]}); });
+}
+function lightbox(c,start=0){
+  const ids=c.photos||[]; if(!ids.length) return;
+  const m=document.createElement('div'); m.className='lb';
+  m.innerHTML=`<div class="lb-top"><b id="lbN"></b><div class="row" style="gap:8px"><button id="lbCover">Make cover</button><button id="lbDel" class="red">Delete</button><button id="lbX" aria-label="Close">✕</button></div></div>
+    <div class="lb-pager">${ids.map(id=>`<div class="lb-p"><img data-ph="${id}" alt=""></div>`).join('')}</div>`;
+  document.body.appendChild(m); hydratePhotos(m);
+  const pg=m.querySelector('.lb-pager'), idx=()=>Math.min(ids.length-1,Math.max(0,Math.round(pg.scrollLeft/Math.max(1,pg.clientWidth))));
+  const upd=()=>{ m.querySelector('#lbN').textContent=`${idx()+1} / ${ids.length}`; m.querySelector('#lbCover').style.visibility=idx()?'visible':'hidden'; };
+  requestAnimationFrame(()=>{ pg.scrollLeft=start*pg.clientWidth; upd(); }); pg.onscroll=upd;
+  const close=()=>{ m.remove(); document.removeEventListener('keydown',key); }, key=e=>{ if(e.key==='Escape') close(); };
+  document.addEventListener('keydown',key);
+  m.querySelector('#lbX').onclick=close;
+  m.querySelector('#lbCover').onclick=()=>{ const p=ids[idx()]; c.photos=[p,...ids.filter(x=>x!==p)]; save(); close(); toast('Cover photo set'); render(); };
+  m.querySelector('#lbDel').onclick=()=>{ if(!confirm('Delete this photo?')) return; const p=ids[idx()];
+    c.photos=ids.filter(x=>x!==p); save(); photoDel(p).catch(()=>{}); close(); render(); };
+}
+function actEditSheet(id){
+  const c=id?S.cardio.find(x=>x.id===id):null, isNew=!c, gps=!!(c&&c.gps);
+  const d=c?new Date(actTime(c)):new Date(), sec=c?Math.round((+c.min||0)*60):1800;
+  let type=c&&GPS_TYPES[c.type]?c.type:'Run', files=[];
+  sheet(`<h2>${isNew?'Add an activity':'Edit activity'}</h2>
+    <div class="chips" id="aeT" style="margin-bottom:12px">${RUN_TYPES.map(t=>`<button class="chip ${t===type?'on':''}" data-t="${t}">${GPS_TYPES[t].icon} ${t}</button>`).join('')}</div>
+    <label class="f"><span>Title</span><input id="aeTitle" maxlength="80" value="${esc(c&&c.title||'')}" placeholder="${esc(defaultTitle(type,+d))}"></label>
+    <label class="f"><span>Notes</span><textarea id="aeNotes" rows="3" placeholder="How did it go? Route, weather, how you felt…">${esc(c&&c.notes||'')}</textarea></label>
+    ${gps?`<div class="sub small" style="margin:-4px 4px 12px">Distance, time and route come from GPS and stay as recorded.</div>`:`
+    <div class="row"><label class="f grow"><span>Date</span><input type="date" id="aeDate" value="${dkey(d)}"></label>
+      <label class="f grow"><span>Start time</span><input type="time" id="aeTime" value="${z2(d.getHours())}:${z2(d.getMinutes())}"></label></div>
+    <div class="row"><label class="f grow"><span>Distance (mi)</span><input type="number" id="aeDist" inputmode="decimal" step="0.01" min="0" value="${c&&c.dist!=null?c.dist:''}" placeholder="0.00"></label>
+      <label class="f grow"><span>Elev gain (ft)</span><input type="number" id="aeGain" inputmode="numeric" min="0" value="${c&&c.gain!=null?c.gain:''}" placeholder="optional"></label></div>
+    <div class="sub small" style="margin:0 0 5px 4px">Moving time</div>
+    <div class="row" style="margin-bottom:12px;gap:6px"><input type="number" id="aeH" inputmode="numeric" min="0" value="${Math.floor(sec/3600)}"><span class="sub">h</span>
+      <input type="number" id="aeM" inputmode="numeric" min="0" max="59" value="${Math.floor(sec%3600/60)}"><span class="sub">m</span>
+      <input type="number" id="aeS" inputmode="numeric" min="0" max="59" value="${sec%60}"><span class="sub">s</span></div>`}
+    ${isNew?`<label class="block tap" style="display:block;text-align:center;background:var(--card2);border-radius:14px;margin-bottom:6px;position:relative">📷 Add photos
+      <input type="file" id="aeFiles" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label><div class="sub small" id="aeFn" style="text-align:center;margin-bottom:10px"></div>`:''}
+    <button class="block btn-green" id="aeSave">${isNew?'Save activity':'Save changes'}</button>`, m=>{
+    const q=x=>m.querySelector(x);
+    const when=()=>{ if(gps) return +d; const t=new Date(`${q('#aeDate').value}T${q('#aeTime').value||'12:00'}`); return isNaN(t)?Date.now():+t; };
+    const ph=()=>{ q('#aeTitle').placeholder=defaultTitle(type,when()); };
+    m.querySelectorAll('#aeT [data-t]').forEach(b=>b.onclick=()=>{ type=b.dataset.t; m.querySelectorAll('#aeT .chip').forEach(x=>x.classList.toggle('on',x===b)); ph(); });
+    if(!gps) q('#aeTime').oninput=ph;
+    if(isNew) q('#aeFiles').onchange=e=>{ files=[...e.target.files]; q('#aeFn').textContent=files.length?`${files.length} photo${files.length===1?'':'s'} selected`:''; };
+    q('#aeSave').onclick=async()=>{
+      const title=q('#aeTitle').value.trim(), notes=q('#aeNotes').value.trim();
+      const tgt=c||{id:uid(), intensity:'moderate', est:true, photos:[]};
+      if(!gps){ const min=((+q('#aeH').value||0)*3600+(+q('#aeM').value||0)*60+(+q('#aeS').value||0))/60;
+        if(!min){ toast('Add how long it took'); return; }
+        const at=when(); Object.assign(tgt,{startAt:at, date:dkey(at), min:Math.round(min*100)/100, dist:+q('#aeDist').value||null, gain:q('#aeGain').value===''?undefined:Math.round(+q('#aeGain').value)}); }
+      tgt.type=type; if(title) tgt.title=title; else delete tgt.title; if(notes) tgt.notes=notes; else delete tgt.notes;
+      if(tgt.est!==false) tgt.cal=cardioCalories(type,tgt.min,tgt.dist||0,tgt.intensity||'moderate',tgt.hr||0).cal;
+      if(isNew) S.cardio.push(tgt);
+      save(); m.remove();
+      if(isNew&&files.length){ toast('Adding photos…'); try{ await addPhotos(tgt,files); }catch(e){ toast('Couldn\'t save the photos'); } }
+      if(isNew) openActivity(tgt.id,{tab:'runs',sub:null}); else render();
+    };
+  });
 }
 
 /* =====================================================================
