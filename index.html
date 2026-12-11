@@ -57,6 +57,8 @@ h3{font-size:13px;margin:0;font-weight:500;letter-spacing:.06em;text-transform:u
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .chips::-webkit-scrollbar{display:none}
 .chips .chip{flex-shrink:0;white-space:nowrap}
+.hqc{flex-wrap:wrap;overflow:visible;gap:6px}.hqq{font-size:15px;font-weight:600;margin:12px 0 7px}.hqq:first-of-type{margin-top:4px}
+.hqsum .chip{font-size:12.5px;padding:4px 10px;margin:0 4px 5px 0}
 .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;margin-bottom:12px}
 .seg button{flex:1;background:transparent;color:var(--ink2);font-size:17px;padding:10px}
 .seg button.on{background:#fff;color:#000;font-weight:500}
@@ -842,7 +844,7 @@ function seedState(){
     imported:[ {date:'2026-11-15',type:'lift'},{date:'2026-11-16',type:'lift'},{date:'2026-11-18',type:'lift'},{date:'2026-11-19',type:'lift'},{date:'2026-11-20',type:'cardio'} ],
     // Arrow lifetime totals (252 workouts, 7.4m lbs, 14d 52m, level 96 · 75%) minus the 3 workouts imported above
     carry:{ freq:3.2, workouts:249, volume:7400000-102426, minutes:14*1440+52-186, xp:96*400+300-workouts.reduce((a,w)=>a+100+2*w.exercises.reduce((n,e)=>n+e.sets.length,0),0) },
-    active:null, habits:{}, weights:{}, food:{}, recentFoods:[], myFoods:[],
+    active:null, habits:{}, weights:{}, food:{}, recentFoods:[], myFoods:[], health:[], healthRemote:[],
     nutrition:{ cal:3580, p:147, f:99, c:525, lastCheckin:null, log:[] },
     customEx:{}, exNotes:{}, restDays:[], plans:[], sleep:{active:null, log:[]},
     habitDefs:[
@@ -1295,6 +1297,7 @@ function renderHabits(v){
       <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700">${D.total?Math.round(D.done/D.total*100):0}%</div></div>
       <div><div style="font-size:20px;font-weight:600">${D.done} of ${D.total} done</div><div class="sub small">${habDay===today?'Today':parseKey(habDay).toLocaleDateString(undefined,{weekday:'long'})} · tap a habit's name to edit it</div></div></div></div>
     ${sleepCardHTML()}
+    ${healthQHTML()}
     ${fut?'<div class="empty">Future day — come back then.</div>':S.habitDefs.map((h,i)=>{ const val=habVal(h,habDay), hit=habitHit(h,habDay), st=habitStreak(h);
       const dots=[...Array(7)].map((_,j)=>{ const k=dkey(addDays(parseKey(habDay),j-6)); return `<i class="${habitHit(h,k)?'on':habitPart(h,k)>0?'p':''}"></i>`; }).join('');
       let ctl;
@@ -1318,7 +1321,63 @@ function renderHabits(v){
   $$('[data-hm]').forEach(b=>b.onclick=()=>{ const h=S.habitDefs[+b.dataset.hm]; setHabit(h.id,Math.max(0,(+habVal(h,habDay)||0)+(+b.dataset.dir)*(h.step||1)),habDay); render(); });
   $$('[data-hn]').forEach(i=>i.onchange=()=>{ const h=S.habitDefs[+i.dataset.hn], x=parseFloat(i.value); setHabit(h.id,isNaN(x)?null:x,habDay); render(); });
   $$('[data-he]').forEach(el=>el.onclick=()=>habitEdit(+el.dataset.he));
-  bindSleepCard();
+  bindSleepCard(); bindHealthQ();
+}
+/* ---------- health questions: quick taps, shared with the computer dashboard's Health tab ----------
+   Answers: S.health [{date, a:{id:value}, note, at}] (syncs to the dashboard with everything else).
+   Answers given on the computer arrive from health-notes.json in the data repo as S.healthRemote. */
+const HSC={energy:['Drained','Low','OK','Good','Great'], mood:['Rough','Low','OK','Good','Great'], stress:['Calm','Mild','Some','High','Very high'], sleepq:['Awful','Poor','OK','Good','Great']};
+const HQP=[
+  {id:'energy', grp:'Today', every:1, type:'scale', q:'Energy today?'},
+  {id:'mood', grp:'Today', every:1, type:'scale', q:'Mood?'},
+  {id:'stress', grp:'Today', every:1, type:'scale', q:'Stress?'},
+  {id:'sleepq', grp:'Today', every:1, type:'scale', q:'How did you sleep?'},
+  {id:'pain', grp:'Today', every:1, type:'choice', q:'Any pain or injury?', opts:[['none','None'],['sore','Normal soreness'],['nagging','Nagging pain'],['injury','Injury']]},
+  {id:'sick', grp:'Today', every:1, type:'choice', q:'Feeling sick?', opts:[['no','No'],['yes','Yes']]},
+  {id:'digest', grp:'This week', every:7, type:'choice', q:'Digestion this week?', opts:[['good','Good'],['some','Some issues'],['often','Frequent issues']]},
+  {id:'sun', grp:'This week', every:7, type:'choice', q:'Daylight outside on most days?', opts:[['lt15','Under 15 min'],['15to30','15–30 min'],['gt30','30+ min']]},
+  {id:'nicotine', grp:'Monthly', every:30, type:'choice', q:'Smoke, vape or use nicotine?', opts:[['no','No'],['some','Sometimes'],['daily','Daily']]},
+  {id:'supps', grp:'Monthly', every:30, type:'multi', q:'Supplements you take?', opts:[['creatine','Creatine'],['whey','Protein powder'],['vitd','Vitamin D'],['fish','Fish oil'],['multi','Multivitamin'],['mag','Magnesium'],['none','None']]},
+  {id:'checkup', grp:'Every few months', every:180, type:'choice', q:'Last physical with a doctor?', opts:[['lt1','Within a year'],['1to2','1–2 years'],['gt2','2+ years'],['never','Never / not sure']]},
+  {id:'bloodwork', grp:'Every few months', every:180, type:'choice', q:'Last bloodwork?', opts:[['lt1','Within a year'],['1to2','1–2 years'],['gt2','2+ years'],['never','Never / not sure']]}];
+function mergeHealth(...lists){ const m={}; lists.flat().filter(e=>e&&e.date).sort((x,y)=>(x.at||0)-(y.at||0)).forEach(e=>{ const c=m[e.date]||(m[e.date]={date:e.date,a:{},note:'',at:0});
+  Object.assign(c.a,e.a||{}); if(e.note) c.note=e.note; c.at=Math.max(c.at,e.at||0); }); return Object.values(m).sort((x,y)=>x.date<y.date?-1:1); }
+const healthAll=()=>mergeHealth(S.healthRemote||[],S.health||[]);
+const hqHas=v=>v!=null&&v!==''&&!(Array.isArray(v)&&!v.length);
+function hqShown(day){ const all=healthAll(), e=all.find(x=>x.date===day)||{a:{},note:''};
+  if(day!==dkey()) return {e, qs:HQP.filter(q=>q.grp==='Today')};                      // past days: just the daily ones
+  const due=q=>{ const prev=all.filter(x=>x.date<day&&hqHas(x.a[q.id])).pop(); return !prev||Math.floor((parseKey(day)-parseKey(prev.date))/864e5)>=q.every; };
+  return {e, qs:HQP.filter(q=>due(q)||hqHas(e.a[q.id]))}; }
+function hqLabel(q,v){ if(q.type==='scale') return `${{energy:'Energy',mood:'Mood',stress:'Stress',sleepq:'Sleep'}[q.id]} ${HSC[q.id][v-1]||v}`;
+  if(q.type==='multi') return (v||[]).map(x=>(q.opts.find(o=>o[0]===x)||[])[1]||x).join(', ');
+  const l=(q.opts.find(o=>o[0]===v)||[])[1]||v; return ({pain:'Pain: ',sick:'Sick: ',digest:'Digestion: ',sun:'Daylight: ',nicotine:'Nicotine: ',checkup:'Physical: ',bloodwork:'Bloodwork: '}[q.id]||'')+l; }
+let hqEdit=false;
+function healthQHTML(){
+  if(parseKey(habDay)>new Date()) return '';
+  const {e,qs}=hqShown(habDay), done=qs.filter(q=>hqHas(e.a[q.id])).length, all=done===qs.length&&qs.length;
+  if(all&&!hqEdit) return `<div class="card hqsum" style="margin-top:12px"><div class="row between" style="margin-bottom:8px"><b>🩺 Health questions</b><button class="chip" id="hqEd">Change</button></div>
+    <div>${qs.map(q=>`<span class="chip">${esc(hqLabel(q,e.a[q.id]))}</span>`).join('')}${e.a.painWhere&&/nagging|injury/.test(e.a.pain)?`<span class="chip">${esc(e.a.painWhere)}</span>`:''}</div>
+    ${e.note?`<div class="sub small" style="margin-top:4px;white-space:pre-wrap">📝 ${esc(e.note)}</div>`:''}<div class="sub small" style="margin-top:6px">Feeds the health rating on your computer dashboard.</div></div>`;
+  const qh=q=>{ const v=e.a[q.id]; let c;
+    if(q.type==='scale') c=HSC[q.id].map((l,i)=>`<button class="chip ${+v===i+1?'on':''}" data-hq="${q.id}" data-v="${i+1}">${l}</button>`).join('');
+    else if(q.type==='multi') c=q.opts.map(([k,l])=>`<button class="chip ${(v||[]).includes(k)?'on':''}" data-hqm="${q.id}" data-v="${k}">${l}</button>`).join('');
+    else c=q.opts.map(([k,l])=>`<button class="chip ${v===k?'on':''}" data-hq="${q.id}" data-v="${k}">${l}</button>`).join('');
+    return `<div class="hqq">${q.q}${q.grp!=='Today'?` <span class="sub small" style="font-weight:400">· ${q.grp.toLowerCase()}</span>`:''}</div><div class="chips hqc">${c}</div>
+      ${q.id==='pain'&&/nagging|injury/.test(v||'')?`<input id="hqWhere" placeholder="Where? e.g. left knee" value="${esc(e.a.painWhere||'')}" style="margin-top:8px">`:''}`; };
+  return `<div class="card" style="margin-top:12px"><div class="row between"><b>🩺 Health questions</b>${all?`<button class="chip" id="hqEd">Done</button>`:`<span class="sub small">${done} of ${qs.length}</span>`}</div>
+    <div class="sub small" style="margin-top:2px">Quick taps — tap again to clear. Skip anything; it asks again later.</div>
+    ${qs.map(qh).join('')}
+    <div class="hqq">Notes <span class="sub small" style="font-weight:400">(optional)</span></div><textarea id="hqNote" rows="2" placeholder="How you feel, symptoms, what helped…" style="width:100%">${esc(e.note||'')}</textarea></div>`; }
+function setHQ(day,fn){ S.health=S.health||[]; let e=S.health.find(x=>x.date===day); if(!e){ e={date:day,a:{},note:''}; S.health.push(e); }
+  fn(e); e.at=Date.now(); S.health=S.health.filter(x=>x.date>=dkey(addDays(new Date(),-400))).sort((x,y)=>x.date<y.date?-1:1); save(); }
+function bindHealthQ(){
+  $$('[data-hq]').forEach(b=>b.onclick=()=>{ const q=HQP.find(x=>x.id===b.dataset.hq), val=q.type==='scale'?+b.dataset.v:b.dataset.v, cur=hqShown(habDay).e.a[q.id];
+    setHQ(habDay,e=>{ e.a[q.id]=cur===val?'':val; }); render(); });
+  $$('[data-hqm]').forEach(b=>b.onclick=()=>{ const id=b.dataset.hqm, k=b.dataset.v; let a=[...(hqShown(habDay).e.a[id]||[])];
+    a=a.includes(k)?a.filter(x=>x!==k):k==='none'?['none']:[...a.filter(x=>x!=='none'),k]; setHQ(habDay,e=>{ e.a[id]=a; }); render(); });
+  const w=$('#hqWhere'); if(w) w.onchange=()=>setHQ(habDay,e=>{ e.a.painWhere=w.value.trim(); });
+  const n=$('#hqNote'); if(n) n.onchange=()=>setHQ(habDay,e=>{ e.note=n.value.trim(); });
+  const ed=$('#hqEd'); if(ed) ed.onclick=()=>{ hqEdit=!hqEdit; render(); };
 }
 function habitEdit(i){
   const isNew=i==null, h=isNew?{id:'h_'+uid(),name:'',icon:'⭐',type:'check',goal:1,unit:'',step:1}:{...S.habitDefs[i]};
@@ -3321,7 +3380,7 @@ const syncCfg=()=>{ try{ return JSON.parse(localStorage.getItem(SYNC_KEY))||{}; 
 const setSyncCfg=o=>localStorage.setItem(SYNC_KEY, JSON.stringify({...syncCfg(),...o}));
 function syncPayload(){
   const data=JSON.parse(JSON.stringify(S));
-  data.wx=null; data.wxLoc=null; data.alertId=null; data.alertLog=null; data.bgSynced=null;
+  data.healthRemote=null; data.wx=null; data.wxLoc=null; data.alertId=null; data.alertLog=null; data.bgSynced=null;
   (data.plans||[]).forEach(p=>{ p.fc=null; });
   const weeks=[...Array(12)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(11-i)); return {week:dkey(from), sets:muscleSets(from,addDays(from,7)), setsAll:muscleSets(from,addDays(from,7),false)}; });
   const names=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))];
@@ -3368,9 +3427,15 @@ async function pullInbox(){
     else if(!r.ok) {}
   }catch(e){} finally{ inboxBusy=false; }
 }
+let healthPulled=0;
+async function pullHealth(){ const c=syncCfg(); if(!c.token||!c.repo||!navigator.onLine||Date.now()-healthPulled<6e5) return; healthPulled=Date.now();
+  try{ const g=await ghReq('/contents/health-notes.json?t='+Date.now()); if(!g.ok) return;
+    const j=await g.json(), bin=atob(String(j.content||'').replace(/\s/g,'')), list=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0)))||'[]');
+    if(Array.isArray(list)&&JSON.stringify(list)!==JSON.stringify(S.healthRemote||[])){ S.healthRemote=list; localStorage.setItem(KEY, JSON.stringify(S)); if(tab==='habits') render(); }
+  }catch(e){} }
 function queueSync(){ if(!syncCfg().token) return; syncDirty=true; clearTimeout(syncT); syncT=setTimeout(()=>syncNow(false),45000); }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); if(!document.hidden) pullInbox(); });
-setTimeout(pullInbox,1500); setInterval(()=>{ if(!document.hidden) pullInbox(); },60000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); if(!document.hidden){ pullInbox(); pullHealth(); } });
+setTimeout(()=>{ pullInbox(); pullHealth(); },1500); setInterval(()=>{ if(!document.hidden){ pullInbox(); pullHealth(); } },60000);
 function syncStatusHTML(){ const c=syncCfg(); if(!c.token) return '';
   const ago=c.last?Math.round((Date.now()-c.last)/60000):null;
   return `${c.err?`<span style="color:var(--yellow)">Last attempt failed (${esc(String(c.err))}). </span>`:''}${ago==null?'Not synced yet.':`Last synced ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}.`}`; }
