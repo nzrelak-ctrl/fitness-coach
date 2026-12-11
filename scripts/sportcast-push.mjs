@@ -25,7 +25,11 @@ const dkeyFn = t => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'nume
 const hrFn = t => new Date(t).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric' }).replace(':00', '').replace(' ', '').toLowerCase();
 const localHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
 const c = { best: true, heat: true, storm: true, cold: true, rain: false, minScore: 80, quietFrom: 21, quietTo: 7, sports: ['Running'], sendHours: [7, 12], ...(conf.cfg || {}) };
-const rem = (conf.cfg && conf.cfg.rem) || null;   // habit / nutrition reminders (only if the setup code includes them)
+// habit / nutrition reminders: on by default (same defaults as the app) unless the setup code turned them off
+const rem = { habits: true, habitsHour: 20, food: true, foodHours: [13, 19], ...((conf.cfg && conf.cfg.rem) || {}) };
+// GitHub often runs "hourly" jobs only every few hours, so anything due in the last CATCHUP hours that hasn't gone out yet is sent now.
+const CATCHUP = 3;
+const dueNow = h => h >= 0 && localHour >= h && localHour < h + CATCHUP;
 const quiet = c.quietFrom > c.quietTo ? (localHour >= c.quietFrom || localHour < c.quietTo) : (localHour >= c.quietFrom && localHour < c.quietTo);
 if (quiet && !TEST && !DRY) { console.log('Inside quiet hours — skipping.'); process.exit(0); }
 const today = dkeyFn(Date.now());
@@ -36,7 +40,9 @@ let state = {}; try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catc
 if (state.date !== today) state = { date: today, sent: {} };
 
 let alerts = [];
-if (c.sendHours.includes(localHour) || TEST || DRY) {
+const wxSlot = c.sendHours.find(h => dueNow(h) && !state.sent['wx-' + h]);
+if (wxSlot !== undefined || TEST || DRY) {
+  if (wxSlot !== undefined) state.sent['wx-' + wxSlot] = Date.now();
   const UA = { 'User-Agent': 'CoachSportcast/1.0 (personal fitness app)', Accept: 'application/geo+json' };
   const get = async u => { const r = await fetch(u, { headers: UA }); if (!r.ok) throw new Error('NWS ' + r.status); return r.json(); };
   const pt = await get(`https://api.weather.gov/points/${(+conf.lat).toFixed(3)},${(+conf.lon).toFixed(3)}`);
@@ -52,8 +58,9 @@ if (c.sendHours.includes(localHour) || TEST || DRY) {
 }
 // reminders: the phone composes the text from what you've logged today
 if (rem) {
-  if (rem.habits && rem.habitsHour === localHour) alerts.push({ key: 'rem-habits', payload: { type: 'reminder', kind: 'habits' } });
-  if (rem.food) for (const h of rem.foodHours || []) if (h === localHour) alerts.push({ key: 'rem-food-' + h, payload: { type: 'reminder', kind: 'food' } });
+  if (rem.habits && dueNow(rem.habitsHour)) alerts.push({ key: 'rem-habits', payload: { type: 'reminder', kind: 'habits' } });
+  if (rem.food) { const fh = (rem.foodHours || []).filter(h => dueNow(h)).pop(); // only the latest nutrition reminder if two are due at once
+    if (fh !== undefined && !state.sent['rem-food-' + fh]) alerts.push({ key: 'rem-food-' + fh, payload: { type: 'reminder', kind: 'food' } }); }
 }
 if (TEST) alerts = alerts.length ? alerts : [{ key: 'test', title: '🏅 Sportcast test', body: 'Background alerts are working — nothing to report for your picks right now.' }];
 else alerts = alerts.filter(a => !state.sent[a.key]);

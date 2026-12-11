@@ -1,10 +1,14 @@
 name: Sportcast alerts
 
-# Runs hourly. The script sends weather alerts at the hours in the setup code (default 7 am + noon local)
+# Runs every 30 min (GitHub often skips scheduled runs, so there are extra ones near the usual alert hours). The script sends weather alerts at the hours in the setup code (default 7 am + noon local)
 # and habit / nutrition reminders at their chosen hours. GitHub may start runs a few minutes late.
 on:
   schedule:
     - cron: '10 * * * *'
+    - cron: '40 * * * *'
+    # extra runs just before the default reminder/alert hours (Central): 7 am, noon, 1 pm, 7 pm, 8 pm
+    - cron: '2 13,18,19 * * *'
+    - cron: '2 1,2 * * *'
   workflow_dispatch:
     inputs:
       test:
