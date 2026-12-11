@@ -434,6 +434,7 @@ const LIB = {
   'Cable Drag Curls':[['biceps'],['forearms'],1], 'Preacher Curl Machine':[['biceps'],[]], 'Cable Hammer Curls':[['biceps'],['forearms'],1],
   'Dumbbell Curl':[['biceps'],['forearms'],1], 'Barbell Curl':[['biceps'],['forearms']], 'Hammer Curl':[['biceps'],['forearms'],1],
   'Cable Forearm Curls':[['forearms'],[]], 'Reverse Curl':[['forearms'],['biceps']],
+  'Seated Dip Machine':[['triceps'],['chest','shoulders']], 'Smith Machine Wide Row':[['upperBack'],['lats','rearDelts','biceps']],
   'Cable Reverse Forearm Curl':[['forearms'],['biceps']], 'Cable Upright Rows':[['sideDelts','traps'],['shoulders','biceps']],
   'Linear Leg Press':[['quads'],['glutes','adductors']], 'Leg Press':[['quads'],['glutes','adductors']], 'Hack Squat':[['quads'],['glutes']],
   'Barbell Squat':[['quads','glutes'],['adductors','lowerBack']], 'Bulgarian Split Squat':[['quads','glutes'],['adductors'],1],
@@ -781,6 +782,14 @@ const TIPS_GENERIC = {
   x:['Stop a set if you feel sharp or joint pain — that is different from muscle burn.','Keep your core braced and your spine neutral.'],
   e:['Finish most sets with 1–3 reps left in the tank.','Add a rep or a little weight each session.']
 };
+TIPS['Seated Dip Machine']={s:['Seat height so the handles start level with your lower chest; sit tall with your back on the pad.','Grip the handles with elbows pointing back, not flared out.'],
+  h:['Press the handles down until your arms are straight, squeezing the triceps at the bottom.','Let them rise slowly until your elbows are just past 90°.'],
+  x:['Stop the way up at about 90° — going deeper loads the front of the shoulder.'],
+  e:['Keep your chest up and shoulders down so the triceps do the work, not a forward lean.']};
+TIPS['Smith Machine Wide Row']={s:['Bar at about knee height; overhand grip wider than shoulder width.','Hinge at the hips to roughly 45°, back flat, knees soft.'],
+  h:['Unhook and row the bar to your lower chest, pulling your elbows out and back.','Lower under control to full arm extension.'],
+  x:['Keep your back flat and the torso angle fixed — no jerking the weight up.'],
+  e:['Squeeze your shoulder blades together at the top for a beat.']};
 TIPS['Cable Upright Rows']=TIPS['Upright Row']; TIPS['Cable Reverse Forearm Curl']=TIPS['Reverse Curl'];
 function tipsFor(name){ return TIPS[name] || TIPS_GENERIC; }
 function exInfo(name){
@@ -879,7 +888,17 @@ const ARROW_LOG=[
     ['Cable Lateral Raise',[[10,10,10,10],[10,8,10,8],[10,8,10,8]]],
     ['Cable Upright Rows',[[30,12],[40,10],[50,8]]],
     ['Cable Reverse Forearm Curl',[[65,20],[65,18],[75,16]]],
-    ['Dumbbell Shoulder Press',[[35,10,35,10],[35,8,35,8],[40,6,40,6],[45,6,45,6]]] ]}
+    ['Dumbbell Shoulder Press',[[35,10,35,10],[35,8,35,8],[40,6,40,6],[45,6,45,6]]] ]},
+  { id:'w_bt_1210', name:'Back/Tricep', routine:'r_bt', start:[2026,12,10,15,0], min:64, ex:[
+    ['Pull Ups',[[162,12],[162,10],[166,8]]],
+    ['Seated Dip Machine',[[182.5,10],[190,8],[195,6],[145,8]]],
+    ['Cable Lat Pulldown',[[120,10],[130,8],[140,6],[110,10]]],
+    ['Dumbbell Shrug',[[91,12,91,12],[101,10,101,10],[111,8,111,8]]], // Arrow shows 1111 lbs on the left of set 3 — a typo for 111
+    ['Cable Overhead Tricep Extension',[[15,10,15,10],[20,10,20,10],[20,8,20,8],[10,8,10,8]]],
+    ['Cable Rear Delt Fly',[[20,14,20,14],[25,12,25,12],[30,10,30,10],[15,10,15,10]]],
+    ['EZ Bar JM Press',[[50,16],[50,14],[60,12]]],
+    ['MTS Row',[[30,8,30,8],[50,10,50,10],[65,8,65,8],[80,6,80,6],[95,4,95,4],[50,8,50,8]]], // Arrow shows 0 reps on the left of set 2 — taken as 10
+    ['Smith Machine Wide Row',[[75,10],[95,10],[115,8]]] ]}
 ];
 function applyArrowLog(){ S.arrowDone=S.arrowDone||[]; let n=0;
   for(const L of ARROW_LOG){ if(S.arrowDone.includes(L.id)) continue; S.arrowDone.push(L.id); n++;

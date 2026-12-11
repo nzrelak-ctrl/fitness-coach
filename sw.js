@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION whenever index.html changes.
-const VERSION = 'coach-v46';
+const VERSION = 'coach-v47';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './restaurants.json', './sportcast-core.js'];
 
 self.addEventListener('install', e => {
