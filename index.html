@@ -322,6 +322,10 @@ body.logging #restbar{background:var(--card2)}
 .lb-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-width:0}
 .lb-p img{max-width:100%;max-height:100%;object-fit:contain}
 /* food search */
+.modal.top{align-items:flex-start;padding-top:calc(var(--safe-t) + 8px)}
+.sheet.tall{height:calc(100vh - var(--safe-t) - 8px);height:calc(100dvh - var(--safe-t) - 8px);max-height:none;border-radius:28px 28px 0 0}
+.sheet.tall .grabzone{position:sticky;top:-10px;z-index:4;background:#151618;margin-bottom:0}
+.fhead{position:sticky;top:19px;z-index:3;background:#151618;margin:0 -18px;padding:6px 18px 2px}
 .fsearch{display:flex;gap:8px;margin:12px 0 8px}
 .fsearch input{font-size:17px;padding:12px 14px;border-radius:14px}
 .fsearch button{width:48px;flex-shrink:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px}
@@ -2011,12 +2015,12 @@ function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal}){
 function foodSheet(meal,{scan=false}={}){
   let q='', online=null, onlineQ='', onlineErr='', busyQ=null, timer=null, list=[], added=[], view='search';
   loadRestaurants().then(()=>{ if(view==='search'&&q.trim()) draw(); });
-  const m=sheet(`<div id="fsw"><div class="row between"><h2 style="margin:0">Log food</h2><select id="fmeal" class="mealsel">${MEALS.map(x=>`<option ${x===meal?'selected':''}>${x}</option>`).join('')}</select></div>
+  const m=sheet(`<div id="fsw"><div class="fhead"><div class="row between"><h2 style="margin:0">Log food</h2><select id="fmeal" class="mealsel">${MEALS.map(x=>`<option ${x===meal?'selected':''}>${x}</option>`).join('')}</select></div>
       <div class="fsearch"><input id="fq" type="search" placeholder="Search foods, brands, restaurants" enterkeyhint="search" autocomplete="off" autocorrect="off">
-        <button id="fscan" aria-label="Scan a barcode">${BARCODE_SVG}</button></div><div id="fbody"></div></div>
+        <button id="fscan" aria-label="Scan a barcode">${BARCODE_SVG}</button></div></div><div id="fbody"></div></div>
     <div id="fdet" style="display:none"></div><div id="fadded"></div>`);
   const sw=m.querySelector('#fsw'), det=m.querySelector('#fdet'), body=m.querySelector('#fbody'), qi=m.querySelector('#fq');
-  const sheetEl=m.querySelector('.sheet');
+  const sheetEl=m.querySelector('.sheet'); sheetEl.classList.add('tall'); m.classList.add('top');
   const drawAdded=()=>{ const cal=added.reduce((a,e)=>a+e.cal*e.q,0);
     m.querySelector('#fadded').innerHTML=added.length?`<div class="fadded"><span><b>✓ ${added.length} logged</b> <span class="sub">· ${Math.round(cal)} cal</span></span><button class="btn-green" data-close style="padding:10px 18px">Done</button></div>`:''; };
   const logged=(f,ml)=>{ const e=logFood(f,ml); added.push(e); toast(`${f.name.length>28?f.name.slice(0,27)+'…':f.name} logged`); drawAdded(); render(); };
@@ -2076,7 +2080,7 @@ function foodSheet(meal,{scan=false}={}){
     catch(e){ onlineQ=qq; online=null; onlineErr=e.message==='limit'?'Hourly search limit reached. Add your free USDA key in Settings → Nutrition search to search more.'
       :e.message==='key'?'The USDA key in Settings isn\'t valid — check it in Settings → Nutrition search.':'Couldn\'t reach the food database — are you online?'; }
     if(busyQ===qq) busyQ=null; if(view==='search'&&q.trim().toLowerCase()===qq) draw(); };
-  qi.oninput=()=>{ q=qi.value; draw(); clearTimeout(timer); if(hasOwnKey()&&q.trim().length>=2) timer=setTimeout(runOnline,450); };
+  qi.oninput=()=>{ q=qi.value; draw(); sheetEl.scrollTop=0; clearTimeout(timer); if(hasOwnKey()&&q.trim().length>=2) timer=setTimeout(runOnline,450); };
   qi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(timer); qi.blur(); runOnline(); } };
   m.querySelector('#fmeal').onchange=e=>{ meal=e.target.value; };
   const doScan=()=>scanBarcode(async code=>{ toast('Looking up '+code+'…'); const f=await barcodeLookup(code);
