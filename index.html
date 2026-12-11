@@ -878,7 +878,7 @@ let S = null; S = loadState();
    so its sets show as the "last time" numbers in the logger. The routine's exercise list is updated to match.
    [w,r] = both sides; [w,r,wl,rl] = right then left. */
 const ARROW_LOG=[
-  { id:'w_cbs_1211', name:'Chest/Bicep/Shoulder', routine:'r_cbs', start:[2026,12,11,14,49], min:71, ex:[
+  { id:'w_cbs_1211', name:'Chest/Bicep/Shoulder', routine:'r_cbs', start:[2026,12,5,16,0], min:71, ex:[
     ['Chest Press Machine',[[105,10],[115,8],[125,6],[135,6],[145,4]]],
     ['Cable Drag Curls',[[20,14,20,14],[25,12,25,12],[30,10,30,10],[15,10,15,10]]],
     ['Pec Fly Machine',[[120,10],[120,8],[140,6],[160,4],[100,6]]],
@@ -889,7 +889,7 @@ const ARROW_LOG=[
     ['Cable Upright Rows',[[30,12],[40,10],[50,8]]],
     ['Cable Reverse Forearm Curl',[[65,20],[65,18],[75,16]]],
     ['Dumbbell Shoulder Press',[[35,10,35,10],[35,8,35,8],[40,6,40,6],[45,6,45,6]]] ]},
-  { id:'w_bt_1210', name:'Back/Tricep', routine:'r_bt', start:[2026,12,10,15,0], min:64, ex:[
+  { id:'w_bt_1210', name:'Back/Tricep', routine:'r_bt', start:[2026,12,2,16,0], min:64, ex:[
     ['Pull Ups',[[162,12],[162,10],[166,8]]],
     ['Seated Dip Machine',[[182.5,10],[190,8],[195,6],[145,8]]],
     ['Cable Lat Pulldown',[[120,10],[130,8],[140,6],[110,10]]],
@@ -901,9 +901,11 @@ const ARROW_LOG=[
     ['Smith Machine Wide Row',[[75,10],[95,10],[115,8]]] ]}
 ];
 function applyArrowLog(){ S.arrowDone=S.arrowDone||[]; let n=0;
-  for(const L of ARROW_LOG){ if(S.arrowDone.includes(L.id)) continue; S.arrowDone.push(L.id); n++;
-    if(S.workouts.some(w=>w.id===L.id)) continue;
-    const [y,mo,d,h,mi]=L.start, start=new Date(y,mo-1,d,h,mi).getTime(), end=start+L.min*6e4;
+  for(const L of ARROW_LOG){ const [y,mo,d,h,mi]=L.start, start=new Date(y,mo-1,d,h,mi).getTime(), end=start+L.min*6e4;
+    // an earlier copy may carry a guessed date: move it to the date Arrow shows
+    const had=S.workouts.find(w=>w.id===L.id); if(had && had.start!==start){ Object.assign(had,{start, end, date:new Date(end).toISOString()}); n++; }
+    if(S.arrowDone.includes(L.id)) continue; S.arrowDone.push(L.id); n++;
+    if(had) continue;
     const exercises=L.ex.map(([name,sets])=>({name, uni:sets[0].length>2, sets:sets.map(([w,r,wl,rl])=>wl!=null?{w,r,wl,rl,done:true}:{w,r,done:true})}));
     S.workouts.push({id:L.id, name:L.name, routine:L.routine, start, end, date:new Date(end).toISOString(), prs:0, exercises});
     const rt=S.routines.find(r=>r.id===L.routine);
