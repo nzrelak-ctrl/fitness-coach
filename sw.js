@@ -16,8 +16,10 @@ self.addEventListener('activate', e => {
 // Network first (so updates show up), fall back to cache when offline.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  // Pages themselves skip the browser's HTTP cache, so a reopen always gets the newest app.
+  const page = e.request.mode === 'navigate' || /\/(index\.html)?$/.test(new URL(e.request.url).pathname);
   e.respondWith(
-    fetch(e.request)
+    (page ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
       .then(res => {
         const copy = res.clone();
         caches.open(VERSION).then(c => c.put(e.request, copy));
