@@ -1,5 +1,5 @@
 // Coach widget for Scriptable (iPhone home screen).
-// Shows today's calories, protein, habits, workouts this week and the health questions,
+// Four rings — calories, protein, coach score, habits done — plus workouts this week,
 // read from the coach-data.json the Coach app syncs to your PRIVATE GitHub repo.
 // Your GitHub token is kept in Scriptable's Keychain on this phone only — never in this script.
 // Small, medium and large sizes. (iOS can't open a home-screen web app from a widget, so a tap opens Scriptable.)
@@ -9,7 +9,7 @@ const TOKEN_KEY = 'coach_widget_github_token';
 const DRINK_G = 14;                               // grams of alcohol in one US standard drink
 
 const C = { bg: new Color('#0b0b0d'), card: new Color('#1c1c1e'), ink: new Color('#ffffff'), ink2: new Color('#9a9aa0'),
-  blue: new Color('#3d8bff'), orange: new Color('#ff7a3d'), green: new Color('#34c84a'), yellow: new Color('#f3cf1a'), red: new Color('#ff453a'), track: new Color('#2c2c2e') };
+  blue: new Color('#3d8bff'), orange: new Color('#ff7a3d'), green: new Color('#34c84a'), yellow: new Color('#f3cf1a'), red: new Color('#ff453a'), track: new Color('#2c2c2e'), purple: new Color('#bf5af2') };
 
 /* ---------------- data ---------------- */
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -31,7 +31,7 @@ function compute(payload, now = new Date()) {
     synced: payload.syncedAt || 0, today: !!d,
     cal: d ? d.cal : 0, calGoal: +N.cal || 0, p: d ? d.p : 0, pGoal: +N.p || 0,
     habitsDone: habits.filter(x => x.hit).length, habitsTotal: habits.length, habits,
-    workouts, weekGoal: +set.weeklyTarget || 3, streak: X.streak || 0,
+    workouts, weekGoal: +set.weeklyTarget || 3, streak: X.streak || 0, score: X.scores && X.scores.total != null ? +X.scores.total : null,
     drinks7: Math.round(drinks7 * 10) / 10, sleep: sl != null && sl !== '' && sl !== false ? +sl : null,
     checkin: answered, checkinTotal: DAILY_Q.length,
     week: days.slice(-7).map(x => ({ date: x.date, cal: x.cal })) };
@@ -110,10 +110,10 @@ function header(w, v, small) {
   w.addSpacer(small ? 6 : 8);
 }
 function ringBlock(st, frac, color, big, label, size) {
-  const s = st.addStack(); s.layoutVertically(); s.centerAlignContent();
-  const zs = s.addStack(); zs.size = new Size(size, size); zs.backgroundImage = ring(frac, color, size, size > 60 ? 7 : 6);
-  zs.layoutVertically(); zs.addSpacer(); const row = zs.addStack(); row.addSpacer(); txt(row, big, size > 60 ? 15 : 13, C.ink, true); row.addSpacer(); zs.addSpacer();
-  s.addSpacer(3); const lr = s.addStack(); lr.size = new Size(size + 10, 0); lr.addSpacer(); txt(lr, label, 10, C.ink2); lr.addSpacer();
+  const sm = size < 56, s = st.addStack(); s.layoutVertically(); s.centerAlignContent();
+  const zs = s.addStack(); zs.size = new Size(size, size); zs.backgroundImage = ring(frac, color, size, sm ? 5 : size > 64 ? 7 : 6);
+  zs.layoutVertically(); zs.addSpacer(); const row = zs.addStack(); row.addSpacer(); txt(row, big, sm ? 12 : size > 64 ? 16 : 14, C.ink, true); row.addSpacer(); zs.addSpacer();
+  s.addSpacer(sm ? 2 : 3); const lr = s.addStack(); lr.size = new Size(size + (sm ? 12 : 8), 0); lr.addSpacer(); txt(lr, label, sm ? 9 : 10, C.ink2); lr.addSpacer();
 }
 function statRow(st, icon, label, value, color = C.ink) {
   const r = st.addStack(); r.centerAlignContent(); txt(r, icon, 12); r.addSpacer(5); txt(r, label, 12, C.ink2); r.addSpacer(); txt(r, value, 13, color, true);
@@ -121,48 +121,41 @@ function statRow(st, icon, label, value, color = C.ink) {
 }
 
 function build(v, family) {
-  const w = new ListWidget(); w.backgroundColor = C.bg; w.setPadding(12, 14, 12, 14);
+  const w = new ListWidget(); w.backgroundColor = C.bg;
   w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
   const calLeft = v.calGoal - v.cal, calFrac = v.calGoal ? v.cal / v.calGoal : 0, pFrac = v.pGoal ? v.p / v.pGoal : 0;
-  const calBig = calLeft >= 0 ? fmt(calLeft) : '+' + fmt(-calLeft);
-  const checkTxt = v.checkin >= v.checkinTotal ? '✓ done' : v.checkin ? `${v.checkin}/${v.checkinTotal}` : 'not yet';
-  const checkCol = v.checkin >= v.checkinTotal ? C.green : C.yellow;
+  // the four rings: calories, protein, coach score, habits done
+  const R = [
+    [calFrac, C.blue, calLeft >= 0 ? fmt(calLeft) : '+' + fmt(-calLeft), calLeft >= 0 ? 'cal left' : 'cal over'],
+    [pFrac, C.orange, `${fmt(v.p)}g`, `of ${v.pGoal}g`],
+    [v.score != null ? v.score / 100 : 0, C.purple, v.score != null ? String(v.score) : '—', 'coach score'],
+    [v.habitsTotal ? v.habitsDone / v.habitsTotal : 0, C.green, `${v.habitsDone}/${v.habitsTotal}`, 'habits']];
+  const row = (rings, size) => { const st = w.addStack(); st.centerAlignContent(); rings.forEach((r, i) => { if (i) st.addSpacer(); ringBlock(st, r[0], r[1], r[2], r[3], size); }); return st; };
+  const foot = () => { const f = w.addStack(); f.centerAlignContent();
+    txt(f, `🏋️ ${v.workouts}/${v.weekGoal} workouts this week`, 11, v.workouts >= v.weekGoal ? C.green : C.ink2); f.addSpacer();
+    if (v.streak) txt(f, `🔥 ${v.streak}`, 11, C.orange); };
 
-  if (family === 'small') {
-    header(w, v, true);
-    const top = w.addStack(); top.centerAlignContent();
-    ringBlock(top, calFrac, C.blue, calBig, calLeft >= 0 ? 'cal left' : 'cal over', 58); top.addSpacer(8);
-    const r = top.addStack(); r.layoutVertically();
-    txt(r, `${fmt(v.p)}g`, 15, C.ink, true); txt(r, `of ${v.pGoal}g protein`, 9, C.ink2); r.addSpacer(3); r.addImage(bar(pFrac, C.orange, 52, 5));
-    w.addSpacer();
-    const b = w.addStack(); b.centerAlignContent(); txt(b, `✅ ${v.habitsDone}/${v.habitsTotal}`, 12, C.ink, true); b.addSpacer(); txt(b, `🩺 ${v.checkin >= v.checkinTotal ? '✓' : v.checkin + '/' + v.checkinTotal}`, 12, checkCol, true);
+  if (family === 'small') {                       // 2 × 2 rings, no header (no room)
+    w.setPadding(10, 10, 10, 10);
+    row(R.slice(0, 2), 48); w.addSpacer(6); row(R.slice(2), 48);
     return w;
   }
-
+  w.setPadding(12, 14, 12, 14);
   header(w, v, false);
-  const main = w.addStack(); main.centerAlignContent();
-  ringBlock(main, calFrac, C.blue, calBig, calLeft >= 0 ? 'cal left' : 'cal over', 64); main.addSpacer(10);
-  ringBlock(main, pFrac, C.orange, `${fmt(v.p)}g`, `of ${v.pGoal}g`, 64); main.addSpacer(14);
-  const right = main.addStack(); right.layoutVertically();
-  statRow(right, '✅', 'Habits', `${v.habitsDone}/${v.habitsTotal}`, v.habitsDone >= v.habitsTotal && v.habitsTotal ? C.green : C.ink);
-  statRow(right, '🏋️', 'Workouts', `${v.workouts}/${v.weekGoal}`, v.workouts >= v.weekGoal ? C.green : C.ink);
-  statRow(right, '🩺', 'Check-in', checkTxt, checkCol);
-  if (family !== 'large') statRow(right, '🍺', 'Drinks 7d', v.drinks7 ? String(v.drinks7) : '0', v.drinks7 > 14 ? C.red : C.ink);
+  row(R, family === 'large' ? 64 : 60);
+  if (family !== 'large') { w.addSpacer(); foot(); return w; }
 
-  if (family === 'large') {
-    statRow(right, '🍺', 'Drinks 7d', v.drinks7 ? String(v.drinks7) : '0', v.drinks7 > 14 ? C.red : C.ink);
-    w.addSpacer(12);
-    txt(w, 'CALORIES · LAST 7 DAYS', 10, C.ink2, true); w.addSpacer(4);
-    w.addImage(weekBars(v.week, v.calGoal));
-    w.addSpacer(10);
-    txt(w, 'TODAY', 10, C.ink2, true); w.addSpacer(4);
-    const grid = w.addStack(); grid.layoutHorizontally();
-    const cols = [grid.addStack(), null, grid.addStack()]; grid.addSpacer(); cols[0].layoutVertically(); cols[2].layoutVertically();
-    v.habits.slice(0, 8).forEach((h, i) => { const col = cols[i % 2 ? 2 : 0], r = col.addStack(); r.size = new Size(140, 0);
-      txt(r, h.hit ? '✓' : '○', 12, h.hit ? C.green : C.ink2, true); r.addSpacer(5); txt(r, `${h.icon} ${h.name}`, 12, h.hit ? C.ink : C.ink2); r.addSpacer(); col.addSpacer(3); });
-    w.addSpacer();
-    const f = w.addStack(); txt(f, v.sleep != null ? `😴 ${v.sleep} h sleep` : '😴 sleep not logged', 11, C.ink2); f.addSpacer(); txt(f, v.streak ? `🔥 ${v.streak}-day streak` : '', 11, C.orange);
-  }
+  w.addSpacer(14);
+  txt(w, 'CALORIES · LAST 7 DAYS', 10, C.ink2, true); w.addSpacer(4);
+  w.addImage(weekBars(v.week, v.calGoal));
+  w.addSpacer(10);
+  txt(w, 'HABITS TODAY', 10, C.ink2, true); w.addSpacer(4);
+  const grid = w.addStack(); grid.layoutHorizontally();
+  const cols = [grid.addStack(), null, grid.addStack()]; grid.addSpacer(); cols[0].layoutVertically(); cols[2].layoutVertically();
+  v.habits.slice(0, 8).forEach((h, i) => { const col = cols[i % 2 ? 2 : 0], r = col.addStack(); r.size = new Size(140, 0);
+    txt(r, h.hit ? '✓' : '○', 12, h.hit ? C.green : C.ink2, true); r.addSpacer(5); txt(r, `${h.icon} ${h.name}`, 12, h.hit ? C.ink : C.ink2); r.addSpacer(); col.addSpacer(3); });
+  w.addSpacer();
+  foot();
   return w;
 }
 function message(title, body) {
