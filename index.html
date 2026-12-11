@@ -777,7 +777,7 @@ function seedState(){
 const KEY='coach_v2';
 let S = null; S = loadState();
 function loadState(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d && d.v===2) return {...seedState(), ...d}; }catch(e){} const s=seedState(); localStorage.setItem(KEY,JSON.stringify(s)); return s; }
-function save(){ localStorage.setItem(KEY, JSON.stringify(S)); if(typeof queueStatus==='function') queueStatus(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); if(typeof queueStatus==='function') queueStatus(); if(typeof queueSync==='function') queueSync(); }
 
 /* =====================================================================
    HELPERS
@@ -2065,6 +2065,7 @@ function renderSettings(v){
       <div class="row" style="flex-wrap:wrap;gap:12px">${Object.entries(ACCENTS).map(([k,a])=>`<button data-acc="${k}" title="${k}" style="width:42px;height:42px;padding:0;background:${a[0]};box-shadow:${(st.accent||'blue')===k?'0 0 0 3px var(--bg),0 0 0 5px #fff':'none'}"></button>`).join('')}</div>
       <div class="sub small" style="margin:16px 0 8px">Background</div>
       <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(BGS).map(([k,b])=>`<button data-bg="${k}" class="chip ${(st.bg||'black')===k?'on':''}" style="padding:8px 14px"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${b[2]};border:1px solid #555"></span>${b[0]}</button>`).join('')}</div></div>
+    ${syncCardHTML()}
     ${alertsCardHTML()}
     <div class="card"><h3 style="margin-bottom:8px">Nutrition search</h3>
       <div class="sub small" style="margin-bottom:10px">The Online food search uses USDA FoodData Central. Without a key it allows a few searches per hour; a free key from api.data.gov/signup allows 1,000/hour.</div>
@@ -2088,7 +2089,7 @@ function renderSettings(v){
   const ht=()=>{ const f=+$('#pft').value||0, i=+$('#pin').value||0; P.heightIn=f||i?f*12+i:null; save(); }; $('#pft').onchange=ht; $('#pin').onchange=ht;
   $('#routB').onclick=routinesSheet;
   $('#fdck').onchange=e=>{ st.fdcKey=e.target.value.trim(); save(); };
-  bindAlertsCard();
+  bindAlertsCard(); bindSyncCard();
   $$('[data-acc]').forEach(b=>b.onclick=()=>{ st.accent=b.dataset.acc; save(); applyTheme(); render(); });
   $$('[data-bg]').forEach(b=>b.onclick=()=>{ st.bg=b.dataset.bg; save(); applyTheme(); render(); });
   $('#exp').onclick=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})); a.download=`coach-backup-${dkey()}.json`; a.click(); };
@@ -2861,6 +2862,71 @@ function updatePlanRun(force){
       if(notifySupported()&&Notification.permission==='granted') notify(msg[0],msg[1],'coach-route'); }
   }
   PR.lastFlags=flags;
+}
+
+/* =====================================================================
+   COMPUTER DASHBOARD SYNC — saves a copy of your data to a private GitHub repo
+   (the token lives only in this phone's storage, never in backups or the synced file)
+   ===================================================================== */
+const SYNC_KEY='coach_sync';
+const syncCfg=()=>{ try{ return JSON.parse(localStorage.getItem(SYNC_KEY))||{}; }catch(e){ return {}; } };
+const setSyncCfg=o=>localStorage.setItem(SYNC_KEY, JSON.stringify({...syncCfg(),...o}));
+function syncPayload(){
+  const data=JSON.parse(JSON.stringify(S));
+  data.wx=null; data.wxLoc=null; data.alertId=null; data.alertLog=null; data.bgSynced=null;
+  (data.plans||[]).forEach(p=>{ p.fc=null; });
+  const weeks=[...Array(12)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(11-i)); return {week:dkey(from), sets:muscleSets(from,addDays(from,7)), setsAll:muscleSets(from,addDays(from,7),false)}; });
+  const names=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))];
+  const prs=names.map(n=>{ const b=bestBefore(n,new Date(Date.now()+864e5)), h=sessions(n,new Date(Date.now()+864e5)); return {name:n, e1:Math.round(b.e1), w:b.w, sessions:h.length, last:h[0]?h[0].w.date:null}; }).filter(x=>x.e1);
+  const e1Series={}; prs.slice().sort((a,b)=>b.sessions-a.sessions).slice(0,10).forEach(p=>{ e1Series[p.name]=sessions(p.name,new Date(Date.now()+864e5)).reverse().map(h=>{ const t=topSet(h.e); return {date:h.w.date, e1:Math.round(Math.max(...h.e.sets.filter(s=>s.done!==false).map(s=>e1rm(+s.w,+s.r)))), w:+t.w, r:+t.r}; }); });
+  const days=[...Array(90)].map((_,i)=>{ const k=dkey(addDays(new Date(),i-89)), m=dayMacros(k); return {date:k, cal:Math.round(m.cal), p:Math.round(m.p), f:Math.round(m.f), c:Math.round(m.c),
+    habits:Object.fromEntries(S.habitDefs.map(h=>[h.id,{hit:habitHit(h,k), part:+habitPart(h,k).toFixed(2), v:habVal(h,k)??null}])), type:dayType(k)}; });
+  const exMuscles=Object.fromEntries(names.map(n=>{ const i=exInfo(n); return [n,{p:i.p,s:i.s}]; }));
+  return {app:'coach', v:1, syncedAt:Date.now(), data,
+    derived:{totals:totals(), streak:streak(), scores:scores(), freq:+frequency().toFixed(2), muscles:MUSCLES, target:TARGET, groups:GROUPS,
+      weeks, prs, e1Series, days, exMuscles, ps:personalShift()}};
+}
+const ghReq=(path,opt={})=>{ const c=syncCfg(); return fetch('https://api.github.com/repos/'+c.repo+path,{...opt, headers:{Authorization:'Bearer '+c.token, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(opt.headers||{})}}); };
+const b64utf8=s=>{ const bytes=new TextEncoder().encode(s); let bin=''; for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(bin); };
+let syncBusy=false, syncDirty=false, syncT=null;
+async function syncNow(manual){
+  const c=syncCfg(); if(!c.token||!c.repo||syncBusy) return false; syncBusy=true; syncDirty=false;
+  try{
+    const content=b64utf8(JSON.stringify(syncPayload()));
+    const put=sha=>ghReq('/contents/coach-data.json',{method:'PUT', body:JSON.stringify({message:'Coach sync', content, ...(sha?{sha}:{})})});
+    let r=await put(c.sha);
+    if(r.status===409||r.status===422){ const g=await ghReq('/contents/coach-data.json'); const sha=g.ok?(await g.json()).sha:undefined; r=await put(sha); }
+    if(r.ok){ const j=await r.json(); setSyncCfg({sha:j.content.sha, last:Date.now(), err:null}); if(manual) toast('Synced to your computer dashboard'); }
+    else { setSyncCfg({err:r.status}); if(manual) toast(r.status===401?'GitHub token was rejected':`Sync failed (${r.status})`); }
+  }catch(e){ setSyncCfg({err:'offline'}); if(manual) toast('Sync failed — are you online?'); }
+  syncBusy=false; const st=$('#syncStat'); if(st) st.innerHTML=syncStatusHTML(); return true;
+}
+function queueSync(){ if(!syncCfg().token) return; syncDirty=true; clearTimeout(syncT); syncT=setTimeout(()=>syncNow(false),45000); }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&syncDirty) syncNow(false); });
+function syncStatusHTML(){ const c=syncCfg(); if(!c.token) return '';
+  const ago=c.last?Math.round((Date.now()-c.last)/60000):null;
+  return `${c.err?`<span style="color:var(--yellow)">Last attempt failed (${esc(String(c.err))}). </span>`:''}${ago==null?'Not synced yet.':`Last synced ${ago<1?'just now':ago<60?ago+' min ago':Math.round(ago/60)+' h ago'}.`}`; }
+function syncCardHTML(){
+  const c=syncCfg();
+  return `<div class="card"><div class="row between"><h3>Computer dashboard</h3>${c.token?'<span class="chip on">Connected</span>':''}</div>
+    ${c.token?`<div class="sub small" style="margin:6px 0 10px">Your data is copied to <b>${esc(c.repo)}</b> (private) about a minute after you log something, and when you leave the app. <span id="syncStat">${syncStatusHTML()}</span></div>
+      <div class="row"><button class="grow btn-green" id="syncNow">Sync now</button><button class="grow btn-ghost red" id="syncOff">Disconnect</button></div>`
+    :`<div class="sub small" style="margin:6px 0 10px">Send your workouts, runs, nutrition and habits to the dashboard on your computer through a <b>private</b> GitHub repo.
+        Create a token at github.com → Settings → Developer settings → <b>Fine-grained tokens</b>: Repository access = only your data repo, Permissions → <b>Contents: Read and write</b>. It's stored only on this phone.</div>
+      <label class="f"><span>Data repo (owner/name)</span><input id="syncRepo" placeholder="yourname/coach-data" autocapitalize="off" autocomplete="off" value="${esc(c.repo||'')}"></label>
+      <label class="f"><span>Token</span><input id="syncTok" type="password" autocapitalize="off" autocomplete="off" placeholder="github_pat_…"></label>
+      <button class="block btn-green" id="syncOn">Connect</button>`}</div>`;
+}
+function bindSyncCard(){
+  if($('#syncOn')) $('#syncOn').onclick=async()=>{ const repo=$('#syncRepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''), token=$('#syncTok').value.trim();
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){ toast('Enter the repo and token'); return; }
+    setSyncCfg({repo, token, sha:null, err:null});
+    try{ const r=await ghReq(''); if(!r.ok){ localStorage.removeItem(SYNC_KEY); toast(r.status===404?'Repo not found — check the name and token access':'Token rejected'); return; }
+      const j=await r.json(); if(!j.private&&!confirm('That repo is PUBLIC — anyone could read your data. Use it anyway?')){ localStorage.removeItem(SYNC_KEY); return; } }
+    catch(e){ localStorage.removeItem(SYNC_KEY); toast('Couldn\'t reach GitHub'); return; }
+    render(); syncNow(true); };
+  if($('#syncNow')) $('#syncNow').onclick=()=>syncNow(true);
+  if($('#syncOff')) $('#syncOff').onclick=()=>{ if(confirm('Disconnect the computer dashboard? (The copy already on GitHub stays until you delete it there.)')){ localStorage.removeItem(SYNC_KEY); render(); } };
 }
 
 /* =====================================================================
