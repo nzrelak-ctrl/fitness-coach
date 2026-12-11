@@ -2069,15 +2069,24 @@ function offMicros(nm){ // Open Food Facts gives grams per 100 g (alcohol as % b
   g('iron','fe',1000); g('magnesium','mg',1000); g('vitamin-d','vd',1e6); g('vitamin-c','vc',1000); g('cholesterol','chol',1000); return o; }
 function offFood(p){ const nm=p.nutriments||{}, kcal=nm['energy-kcal_100g']!=null?+nm['energy-kcal_100g']:nm.energy_100g!=null?nm.energy_100g/4.184:null;
   if(kcal==null||isNaN(kcal)) return null;
-  const sg=+p.serving_quantity>0?+p.serving_quantity:null;
+  let sg=+p.serving_quantity>0?+p.serving_quantity:null, sl=p.serving_size;
+  if(!sg){ const q=/^\s*(\d+(?:\.\d+)?)\s*(ml|cl|l|g|fl\.?\s*oz|oz)\b/i.exec(String(p.quantity||'')); if(q){ const u=q[2].toLowerCase().replace(/[\s.]/g,''), v=+q[1];
+    sg=u==='ml'||u==='g'?v:u==='cl'?v*10:u==='l'?v*1000:u==='floz'?v*29.5735:v*OZ; sl=`1 container (${p.quantity})`; if(sg>2000) sg=null; } }
   return gramFood({name:sentence(p.product_name||'Scanned food'), brand:titleCase(String(p.brands||'').split(',')[0]), src:'off',
     pg:{cal:kcal/100, p:(+nm.proteins_100g||0)/100, f:(+nm.fat_100g||0)/100, c:(+nm.carbohydrates_100g||0)/100, ...offMicros(nm)},
-    serv:sg?[{l:`1 serving (${p.serving_size||fq(sg)+' g'})`, g:sg}]:[]}); }
+    serv:sg?[{l:/^1 container/.test(sl||'')?sl:`1 serving (${sl||fq(sg)+' g'})`, g:sg}]:[]}); }
+// UPC/EAN check digit: catches most camera misreads (a wrong digit makes a different product's barcode)
+function gtinOK(c){ c=String(c); if(!/^\d+$/.test(c)) return false; if(c.length===8) return true;
+  if(![12,13,14].includes(c.length)) return false; const d=[...c].map(Number), chk=d.pop();
+  return (10-d.reverse().reduce((a,x,i)=>a+x*(i%2?1:3),0)%10)%10===chk; }
 async function barcodeLookup(code){
   code=String(code).replace(/\D/g,''); if(code.length<6) return null; const bare=code.replace(/^0+/,'');
-  try{ const r=await fdcQuery(code,'Branded',5); const hit=r.find(f=>String(f.gtin||'').replace(/^0+/,'')===bare)||(r.length===1?r[0]:null); if(hit) return hit; }catch(e){}
-  try{ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`);
-    const d=await r.json(); if(d&&d.status===1&&d.product) return offFood(d.product); }catch(e){}
+  // only an exact barcode match counts — never a "closest" result
+  try{ const r=await fdcQuery(code,'Branded',5); const hit=r.find(f=>String(f.gtin||'').replace(/^0+/,'')===bare); if(hit) return {...hit, gtin:code}; }catch(e){}
+  try{ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,serving_size,serving_quantity,quantity`);
+    const d=await r.json(); if(d&&d.status===1&&d.product){ const f=offFood(d.product); if(f) return {...f, gtin:code};
+      // known product, but nobody has entered its nutrition yet
+      return {missing:true, gtin:code, name:sentence(d.product.product_name||''), brand:titleCase(String(d.product.brands||'').split(',')[0])}; } }catch(e){}
   return null;
 }
 /* ---------- Nutrition Facts label photos: read the text (Tesseract OCR, in the browser), then pull out the numbers ---------- */
@@ -2148,8 +2157,12 @@ function scanBarcode(onCode){
     <div class="sub small" id="scMsg" style="margin:8px 4px 0">Starting the camera…</div>
     <div class="row" style="margin-top:12px"><input id="scCode" inputmode="numeric" placeholder="…or type the barcode number"><button class="btn-green" id="scGo">Look up</button></div>`, m=>{
     const v=m.querySelector('#scv'), msg=t=>{ const el=m.querySelector('#scMsg'); if(el) el.textContent=t; };
-    const found=code=>{ if(done) return; stop(); navigator.vibrate&&navigator.vibrate(80); m.remove(); onCode(code); };
-    m.querySelector('#scGo').onclick=()=>{ const c=m.querySelector('#scCode').value.replace(/\D/g,''); if(c.length>=6) found(c); else toast('Type the full barcode number'); };
+    let last='', hits=0;
+    const accept=code=>{ if(done) return; stop(); navigator.vibrate&&navigator.vibrate(80); m.remove(); onCode(code); };
+    const found=code=>{ code=String(code).replace(/\D/g,''); if(!gtinOK(code)) return;   // misread — keep scanning
+      hits=code===last?hits+1:1; last=code; if(hits>=2) accept(code); else msg('Hold steady…'); };
+    m.querySelector('#scGo').onclick=()=>{ const c=m.querySelector('#scCode').value.replace(/\D/g,''); if(c.length<8){ toast('Type the full barcode number'); return; }
+      if(!gtinOK(c)&&!confirm('That number doesn\'t pass the barcode check — a digit may be off. Look it up anyway?')) return; accept(c); };
     // stop the camera however the sheet closes
     const watch=setInterval(()=>{ if(!document.body.contains(m)){ clearInterval(watch); stop(); } },400);
     (async()=>{
@@ -2175,13 +2188,14 @@ function scanBarcode(onCode){
 }
 
 /* ---------- the food page: serving picker + live macros ---------- */
-function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal}){
+function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal,note,onSnap}){
   const srcTxt={usda:'Common food · USDA', 'usda-b':'Branded · USDA', off:'Open Food Facts', basic:'Common food', quick:'Quick add', label:'Your food · from a label'}[f.src]||'';
   const quick=un=>un.l==='g'?[50,100,150,200]:un.l==='oz'?[1,2,4,8]:[0.5,1,1.5,2];
   const paint=()=>{ const un=f.units[f.u];
     el.innerHTML=`<div class="row between" style="margin-bottom:6px">${onBack?`<button class="chev" id="fdBack" style="font-size:16px;padding:6px 4px">‹ Back</button>`:'<span></span>'}
         ${onDelete?`<button class="chip red" id="fdDel" style="background:rgba(238,59,54,.12)">Delete</button>`:''}</div>
       <h2 style="margin:0 0 2px;font-size:22px">${esc(f.name)}</h2><div class="sub small">${esc([f.brand,srcTxt].filter(Boolean).join(' · '))}</div>
+      ${note?`<div class="small" style="margin:6px 0 0;color:var(--yellow)">${note}</div>`:''}
       <div id="fdNums"></div>
       <div class="step"><button id="fdMinus" aria-label="Less">−</button><input type="number" id="fdQ" inputmode="decimal" step="any" min="0" value="${fq(f.q)}">
         <button id="fdPlus" aria-label="More">＋</button></div>
@@ -2203,6 +2217,7 @@ function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal}){
     el.querySelector('#fdAdd').onclick=()=>{ if(!(f.q>0)){ toast('Enter an amount'); return; } onAdd(f,meal); };
     if(onBack) el.querySelector('#fdBack').onclick=onBack;
     if(onDelete) el.querySelector('#fdDel').onclick=onDelete;
+    const sn=el.querySelector('[data-snap]'); if(sn&&onSnap) sn.onclick=onSnap;
   };
   const nums=()=>{ const n=foodNut(f), kc=n.p*4+n.f*9+n.c*4||1, N=S.nutrition, t=dayMacros(nutDay);
     el.querySelector('#fdNums').innerHTML=`<div class="row" style="align-items:flex-end;gap:16px;margin-top:14px"><div><div class="fdcal">${Math.round(n.cal)}</div><div class="sub small" style="margin-top:-4px">calories</div></div>
@@ -2236,8 +2251,8 @@ function foodSheet(meal,{scan=false}={}){
     m.querySelector('#fadded').innerHTML=added.length?`<div class="fadded"><span><b>✓ ${added.length} logged</b> <span class="sub">· ${Math.round(cal)} cal</span></span><button class="btn-green" data-close style="padding:10px 18px">Done</button></div>`:''; };
   const logged=(f,ml)=>{ const e=logFood(f,ml); added.push(e); toast(`${f.name.length>28?f.name.slice(0,27)+'…':f.name} logged`); drawAdded(); render(); };
   const showSearch=()=>{ view='search'; det.style.display='none'; sw.style.display=''; draw(); };
-  const openDetail=f=>{ view='detail'; sw.style.display='none'; det.style.display=''; sheetEl.scrollTop=0;
-    foodDetail(det,asFood(f),{meal, onBack:showSearch, onMeal:x=>{ meal=x; m.querySelector('#fmeal').value=x; },
+  const openDetail=(f,note)=>{ view='detail'; sw.style.display='none'; det.style.display=''; sheetEl.scrollTop=0;
+    foodDetail(det,asFood(f),{meal, note, onSnap:()=>labelAdd({name:f.name, brand:f.brand}), onBack:showSearch, onMeal:x=>{ meal=x; m.querySelector('#fmeal').value=x; },
       onAdd:(ff,ml)=>{ logged(ff,ml); showSearch(); },
       onDelete:f.src==='label'&&(S.myFoods||[]).some(x=>foodKey(x)===foodKey(f))?()=>{ if(confirm(`Remove “${f.name}” from My foods?`)){ dropMyFood(f); toast('Removed from My foods'); showSearch(); } }:null}); };
   const subView=(title,html,bindFn)=>{ view='sub'; sw.style.display='none'; det.style.display=''; sheetEl.scrollTop=0;
@@ -2301,7 +2316,9 @@ function foodSheet(meal,{scan=false}={}){
   m.querySelector('#fmeal').onchange=e=>{ meal=e.target.value; };
   const doScan=()=>scanBarcode(async code=>{ toast('Looking up '+code+'…'); const f=await barcodeLookup(code);
     if(!document.body.contains(m)) return;
-    if(f) openDetail(f); else { toast('Not in USDA or Open Food Facts — take a photo of the label'); labelAdd(); } });
+    if(f&&!f.missing) openDetail(f,`Barcode ${code} · check the name and size match your package. Not right? <button class="chev" data-snap style="display:inline;padding:0;font-size:inherit">Snap the label instead</button>`);
+    else if(f){ toast(`Found “${f.name||'this product'}” but it has no nutrition data — snap the label`); labelAdd({name:f.name, brand:f.brand}); }
+    else { toast('Not in USDA or Open Food Facts — take a photo of the label'); labelAdd(); } });
   m.querySelector('#fscan').onclick=doScan;
   function quickAdd(){
     subView('Quick add',`<label class="f"><span>Name (optional)</span><input id="cn" placeholder="e.g. Diner burger"></label>
@@ -2312,9 +2329,9 @@ function foodSheet(meal,{scan=false}={}){
         if(!cal){ toast('Enter calories or macros'); return; }
         logged(servingFood(d.querySelector('#cn').value.trim()||'Quick add','','quick','1 serving',{cal,p,f,c}),meal); showSearch(); }; });
   }
-  function labelAdd(){ labelSheetView(subView, meal, (f,mode)=>{ saveMyFood(f);
+  function labelAdd(pre){ labelSheetView(subView, meal, (f,mode)=>{ saveMyFood(f);
       if(mode==='log'){ logged(asFood(compactFood(f)),meal); toast('Saved to My foods and logged'); } else toast('Saved to My foods');
-      showSearch(); }); }
+      showSearch(); }, pre); }
   async function restMenus(){
     const R=await loadRestaurants(), chains=Object.keys(R).sort((a,b)=>a.localeCompare(b));
     if(!chains.length){ toast('Restaurant menus need one online launch to download'); return; }
@@ -2343,8 +2360,8 @@ function labelFormHTML(r){ const k=r.k||{}, v=x=>x==null||x===''?'':fq(x);
 function labelFormRead(d){ const k={}; d.querySelectorAll('[data-lb]').forEach(i=>{ if(i.value!=='') k[i.dataset.lb]=+i.value; });
   if(!k.cal&&(k.p||k.c||k.f)) k.cal=Math.round((k.p||0)*4+(k.c||0)*4+(k.f||0)*9);
   return {name:d.querySelector('#lbN').value.trim(), brand:titleCase(d.querySelector('#lbB').value.trim()), serv:d.querySelector('#lbS').value.trim(), g:+d.querySelector('#lbG').value||null, k}; }
-function labelSheetView(subView, meal, onSave){
-  let r={k:{}};
+function labelSheetView(subView, meal, onSave, pre){
+  let r={k:{}, name:(pre&&pre.name)||'', brand:(pre&&pre.brand)||''};
   const draw=()=>subView('Nutrition label',`
     <label class="block btn-green" style="display:block;text-align:center;cursor:pointer">📷 ${r.read?'Retake / choose another photo':'Take or choose a photo of the label'}<input id="lbF" type="file" accept="image/*" style="display:none"></label>
     <div id="lbP" class="sub small" style="margin:8px 4px 4px;min-height:18px">${r.read?'':'Fill the frame with the Nutrition Facts panel, straight on, in good light.'}</div>
