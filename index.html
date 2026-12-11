@@ -322,8 +322,9 @@ body.logging #restbar{background:var(--card2)}
 .lb-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-width:0}
 .lb-p img{max-width:100%;max-height:100%;object-fit:contain}
 /* food search */
-.modal.top{align-items:flex-start;padding-top:calc(var(--safe-t) + 8px)}
-.sheet.tall{height:calc(100vh - var(--safe-t) - 8px);height:calc(100dvh - var(--safe-t) - 8px);max-height:none;border-radius:28px 28px 0 0}
+/* full-height sheet sized to the part of the screen above the keyboard (see fitVisible) */
+.modal.full{align-items:stretch;padding-top:calc(var(--safe-t) + 8px);bottom:auto;height:100%;overscroll-behavior:none}
+.sheet.tall{height:auto;max-height:none;border-radius:28px 28px 0 0}
 .sheet.tall .grabzone{position:sticky;top:-10px;z-index:4;background:#151618;margin-bottom:0}
 .fhead{position:sticky;top:19px;z-index:3;background:#151618;margin:0 -18px;padding:6px 18px 2px}
 .fsearch{display:flex;gap:8px;margin:12px 0 8px}
@@ -2012,6 +2013,16 @@ function foodDetail(el,f,{meal,mode='add',onAdd,onBack,onDelete,onMeal}){
 }
 
 /* ---------- the log-food sheet ---------- */
+/* Keep a full-screen sheet inside the visible part of the screen. When the iPhone keyboard opens,
+   iOS shrinks the visible area and slides the page up; without this the top of the sheet
+   (and its search bar) ends up above the screen. */
+function fitVisible(m){
+  const vv=window.visualViewport; if(!vv) return;
+  const fit=()=>{ if(!document.body.contains(m)){ vv.removeEventListener('resize',fit); vv.removeEventListener('scroll',fit); return; }
+    m.style.top=vv.offsetTop+'px'; m.style.height=vv.height+'px';
+    m.style.paddingTop=vv.offsetTop>0?'8px':''; };  // the notch is off screen once iOS has slid the page up
+  vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit); fit();
+}
 function foodSheet(meal,{scan=false}={}){
   let q='', online=null, onlineQ='', onlineErr='', busyQ=null, timer=null, list=[], added=[], view='search';
   loadRestaurants().then(()=>{ if(view==='search'&&q.trim()) draw(); });
@@ -2020,7 +2031,7 @@ function foodSheet(meal,{scan=false}={}){
         <button id="fscan" aria-label="Scan a barcode">${BARCODE_SVG}</button></div></div><div id="fbody"></div></div>
     <div id="fdet" style="display:none"></div><div id="fadded"></div>`);
   const sw=m.querySelector('#fsw'), det=m.querySelector('#fdet'), body=m.querySelector('#fbody'), qi=m.querySelector('#fq');
-  const sheetEl=m.querySelector('.sheet'); sheetEl.classList.add('tall'); m.classList.add('top');
+  const sheetEl=m.querySelector('.sheet'); sheetEl.classList.add('tall'); m.classList.add('full'); fitVisible(m);
   const drawAdded=()=>{ const cal=added.reduce((a,e)=>a+e.cal*e.q,0);
     m.querySelector('#fadded').innerHTML=added.length?`<div class="fadded"><span><b>✓ ${added.length} logged</b> <span class="sub">· ${Math.round(cal)} cal</span></span><button class="btn-green" data-close style="padding:10px 18px">Done</button></div>`:''; };
   const logged=(f,ml)=>{ const e=logFood(f,ml); added.push(e); toast(`${f.name.length>28?f.name.slice(0,27)+'…':f.name} logged`); drawAdded(); render(); };
