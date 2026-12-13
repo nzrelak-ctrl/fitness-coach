@@ -154,6 +154,8 @@ nav button.on{color:#fff}
 .bars i.on{background:var(--green)}
 .bars i.dim{background:#1f3a24}
 .bars i.peak{background:var(--blue)}
+.bars i.half{background:linear-gradient(90deg,var(--green) 50%,#1f3a24 50%)}
+.bars i.peak.half{background:linear-gradient(90deg,var(--blue) 50%,#26303a 50%)}
 .lvl{display:flex;gap:5px;height:66px;align-items:stretch;margin-top:10px}
 .lvl i{flex:1;border-radius:3px;background:#3a3c40}
 .lvl i.on{background:var(--green)}
@@ -1044,7 +1046,8 @@ function workoutPRs(w){
 }
 
 /* muscles */
-function muscleSets(from, to=new Date(), primaryOnly=true){
+// A set counts 1 for each main muscle and ½ for each assisting (secondary) muscle, unless primaryOnly.
+function muscleSets(from, to=new Date(), primaryOnly=false){
   const m={}; Object.keys(MUSCLES).forEach(k=>m[k]=0);
   for(const w of S.workouts){ const d=new Date(w.date); if(d<from||d>to) continue;
     for(const e of w.exercises){ const n=e.sets.filter(s=>s.done!==false).length, i=exInfo(e.name);
@@ -1177,13 +1180,14 @@ const BASE='var(--body)';
 
 /* ---------- tap a muscle: sets + recovery sheet ---------- */
 document.addEventListener('click', e=>{ const el=e.target.closest('[data-m]'); if(el && el.closest('svg')){ el.closest('.modal')?.remove(); muscleSheet(el.dataset.m); } });
+const half=x=>Math.round(x*2)/2;
 function muscleSheet(k){
   const T=TARGET[k], wk=muscleSets(sunday(new Date()));
-  const n=Math.round(wk[k]), x=n/T, zone=x>1?['Peak zone','var(--blue)']:x>=0.6?['Growth zone','var(--green)']:['Below growth','var(--yellow)'];
+  const n=half(wk[k]), x=n/T, zone=x>1?['Peak zone','var(--blue)']:x>=0.6?['Growth zone','var(--green)']:['Below growth','var(--yellow)'];
   const rec=recovery()[k], rp=Math.round(rec.ready*100), rcol=`hsl(${Math.round(rec.ready*120)} 70% 48%)`;
   const recTxt=rec.hours==null?'Not trained yet':rec.ready>=1?`Fully recovered · rested ${Math.max(1,Math.round(rec.hours/24))} day${Math.round(rec.hours/24)>1?'s':''}`:`Ready in about ${Math.ceil(rec.need-rec.hours)} h`;
   // last 6 weeks of main-focus sets
-  const weeks=[...Array(6)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(5-i)); return {from, n:Math.round(muscleSets(from,addDays(from,7))[k])}; });
+  const weeks=[...Array(6)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(5-i)); return {from, n:half(muscleSets(from,addDays(from,7))[k])}; });
   const wmax=Math.max(T,...weeks.map(w=>w.n));
   // exercises that worked it (90 days)
   const ex={}; let last=null, lastA=null;
@@ -1198,20 +1202,20 @@ function muscleSheet(k){
   let tip;
   if(rec.ready<0.7) tip=`Still recovering — hold off on hard ${MUSCLES[k].toLowerCase()} work for ~${Math.ceil(rec.need-rec.hours)} h.`;
   else if(x<0.6) tip=`Add ${Math.ceil(T*0.6-n)} more sets this week to reach the growth zone${ideas.length||exList.length?` — try ${(exList.filter(e=>e[1].role==='main').map(e=>e[0])[0]||ideas[0])}`:''}.`;
-  else if(x>1) tip=`Above target this week (${n}/${T}). More volume here won't add much — spend sets elsewhere.`;
-  else tip=`In the growth zone. ${T-n>0?`Up to ${T-n} more sets this week is still productive.`:'Weekly target reached.'}`;
+  else if(x>1) tip=`Above target this week (${fw(n)}/${T}). More volume here won't add much — spend sets elsewhere.`;
+  else tip=`In the growth zone. ${T-n>0?`Up to ${Math.floor(T-n)} more sets this week is still productive.`:'Weekly target reached.'}`;
   sheet(`<div class="row between"><h2 style="margin:0">${MUSCLES[k]}</h2><span class="chip">${Object.entries(GROUPS).find(([,ks])=>ks.includes(k))[0]}</span></div>
     <div style="margin:10px 0 12px">${bodySVG(m=>m===k?'var(--green)':BASE).replace('<svg ','<svg style="display:block;height:250px;max-width:100%;margin:0 auto" ')}</div>
     <div class="tiles">
-      <div class="tile"><div class="lbl">This week</div><div class="val">${n} <small>/ ${T} sets</small></div>
+      <div class="tile"><div class="lbl">This week</div><div class="val">${fw(n)} <small>/ ${T} sets</small></div>
         <div class="meter" style="margin:8px 0 6px"><i style="width:${Math.min(100,x*100)}%;background:${zone[1]}"></i></div><div class="small" style="color:${zone[1]}">${zone[0]}</div></div>
       <div class="tile"><div class="lbl">Recovery</div><div class="val">${rp}<small>%</small></div>
         <div class="meter" style="margin:8px 0 6px"><i style="width:${rp}%;background:${rcol}"></i></div><div class="sub small">${recTxt}</div></div></div>
     <div class="coachline" style="margin:12px 0 0"><span class="ic">${ICON.spark.replace('<svg','<svg width="16"')}</span><span>${esc(tip)}</span></div>
     ${last?`<div class="sub small" style="margin-top:10px">Last trained ${new Date(last.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${esc(last.name)}</div>`:''}
-    <h3 style="margin:18px 0 8px">Main-focus sets · last 6 weeks</h3>
+    <h3 style="margin:18px 0 2px">Sets · last 6 weeks</h3><div class="sub small" style="margin-bottom:8px">Main-focus sets count 1, assisting sets ½.</div>
     <div class="row" style="align-items:flex-end;gap:8px;height:90px">${weeks.map(w=>`<div style="flex:1;text-align:center">
-      <div class="small" style="margin-bottom:3px">${w.n||''}</div>
+      <div class="small" style="margin-bottom:3px">${w.n?fw(w.n):''}</div>
       <div style="height:${Math.max(3,w.n/wmax*60)}px;border-radius:6px 6px 2px 2px;background:${w.n>=T*0.6?'var(--green)':w.n?'var(--yellow)':'var(--card3)'}"></div>
       <div class="sub small" style="margin-top:4px">${w.from.getMonth()+1}/${w.from.getDate()}</div></div>`).join('')}</div>
     <h3 style="margin:18px 0 4px">Exercises · last 90 days</h3>
@@ -2629,11 +2633,11 @@ function statsMuscle(el){
       <div style="margin:12px 0 4px">${bodySVG(k=>zc[zone(k)])}</div>
       <div class="legend"><span><i style="background:var(--yellow)"></i>Below growth</span><span><i style="background:var(--green)"></i>Growth zone</span><span><i style="background:var(--blue)"></i>Peak zone</span></div>
       <div class="card" style="background:#141516;margin:14px 0 0;padding:14px"><div class="row between"><b style="font-weight:500">Per-muscle development</b><button class="chip" id="allM" style="background:transparent;color:var(--ink2)">${showAll?'Show fewer':'Show all muscles'} ⌄</button></div>
-        <div class="sub small" style="margin:4px 0 10px">Counts sets where this muscle is the main focus. Growth zone starts at 60% of the weekly target.</div>
-        ${list.map(k=>{ const t=TARGET[k], n=Math.round(ms[k]), slots=Math.max(t+4,n);
+        <div class="sub small" style="margin:4px 0 10px">A set counts as a full box for its main muscles and a half box for muscles that assist. Growth zone starts at 60% of the weekly target.</div>
+        ${list.map(k=>{ const t=TARGET[k], n=half(ms[k]), slots=Math.max(t+4,Math.ceil(n));
           return `<div style="margin-top:12px"><div class="row between"><b style="font-weight:600">${MUSCLES[k]}</b><span style="color:${zc[zone(k)]}">${{below:'Below growth',growth:'Growth zone',peak:'Peak zone'}[zone(k)]}</span></div>
-            <div class="sub small" style="margin:2px 0 6px">${n} of ${t} weekly sets</div>
-            <div class="bars">${[...Array(Math.min(slots,22))].map((_,i)=>`<i class="${i<n?(i>=t?'peak':'on'):(i<t?'dim':'')}"></i>`).join('')}</div></div>`; }).join('')}
+            <div class="sub small" style="margin:2px 0 6px">${fw(n)} of ${t} weekly sets</div>
+            <div class="bars">${[...Array(Math.min(slots,22))].map((_,i)=>`<i class="${i+1<=n?(i>=t?'peak':'on'):i<n?(i>=t?'peak half':'on half'):(i<t?'dim':'')}"></i>`).join('')}</div></div>`; }).join('')}
         ${gap.length?`<div style="border-left:3px solid var(--card3);padding-left:10px;margin-top:14px" class="sub small">To fill the gaps: ${gap.slice(0,3).map(k=>`<b style="color:#fff">${MUSCLES[k]}</b> needs ${Math.ceil(TARGET[k]*0.6-ms[k])} more sets (${exFor(k).map(esc).join(', ')||'any exercise for it'})`).join('; ')}.</div>`:''}</div></div>
     <div class="card"><div><span style="font-size:34px">${recScore}</span><span class="sub" style="font-size:18px">/100</span></div><div class="sub small">Recovery score — Right now</div>
       <div style="margin:12px 0 4px">${bodySVG(k=>recColor(rec[k].ready))}</div>
@@ -3475,7 +3479,7 @@ function syncPayload(){
   const data=JSON.parse(JSON.stringify(S));
   data.healthRemote=null; data.wx=null; data.wxLoc=null; data.alertId=null; data.alertLog=null; data.bgSynced=null;
   (data.plans||[]).forEach(p=>{ p.fc=null; });
-  const weeks=[...Array(12)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(11-i)); return {week:dkey(from), sets:muscleSets(from,addDays(from,7)), setsAll:muscleSets(from,addDays(from,7),false)}; });
+  const weeks=[...Array(12)].map((_,i)=>{ const from=addDays(sunday(new Date()),-7*(11-i)); return {week:dkey(from), sets:muscleSets(from,addDays(from,7),true), setsAll:muscleSets(from,addDays(from,7),false)}; });
   const names=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))];
   const prs=names.map(n=>{ const b=bestBefore(n,new Date(Date.now()+864e5)), h=sessions(n,new Date(Date.now()+864e5)); return {name:n, e1:Math.round(b.e1), w:b.w, sessions:h.length, last:h[0]?h[0].w.date:null}; }).filter(x=>x.e1);
   const e1Series={}; prs.slice().sort((a,b)=>b.sessions-a.sessions).slice(0,10).forEach(p=>{ e1Series[p.name]=sessions(p.name,new Date(Date.now()+864e5)).reverse().map(h=>{ const t=topSet(h.e); return {date:h.w.date, e1:Math.round(Math.max(...h.e.sets.filter(s=>s.done!==false).map(s=>e1rm(+s.w,+s.r)))), w:+t.w, r:+t.r}; }); });
