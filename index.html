@@ -915,6 +915,25 @@ function applyArrowLog(){ S.arrowDone=S.arrowDone||[]; let n=0;
   if(n) localStorage.setItem(KEY, JSON.stringify(S));
 }
 applyArrowLog();
+/* Dec 12 Back/Tricep: Finish kept only the 2 ticked sets. These are the sets typed in, taken from the last
+   sync backup before Finish (3:10 PM). Put back once, and only while the workout still has just those 2 sets. */
+(function repairDec12(){ S.arrowDone=S.arrowDone||[]; const tag='repair_fqsgnbva'; if(S.arrowDone.includes(tag)) return;
+  const w=S.workouts.find(x=>x.id==='fqsgnbva');
+  if(w && w.exercises.reduce((n,e)=>n+e.sets.length,0)<=2){
+    const B=(sets)=>sets.map(([w,r])=>({w,r,done:true})), U=(sets)=>sets.map(([w,r])=>({w,r,wl:w,rl:r,done:true}));
+    const keep=n=>(w.exercises.find(e=>e.name===n)||{}).sets?.[0]; // the ticked set keeps its feel/drops
+    w.exercises=[
+      {name:'Pull Ups', uni:false, sets:B([[162,12],[162,10],[166,8]])},
+      {name:'Seated Dip Machine', uni:false, sets:B([[182.5,10],[190,8],[195,8],[145,8]])},
+      {name:'Cable Lat Pulldown', uni:false, sets:B([[120,11],[130,9],[140,7],[110,10]])},
+      {name:'Cable Overhead Tricep Extension', uni:true, sets:[...U([[15,12],[20,11]]), keep('Cable Overhead Tricep Extension')||U([[20,6]])[0]]},
+      {name:'Cable Rear Delt Fly', uni:true, sets:U([[20,15],[25,13],[30,11],[15,9]])},
+      {name:'MTS Row', uni:true, sets:U([[30,8],[50,10],[65,8]])},
+      {name:'Tricep Pushdown', uni:true, sets:[...U([[15,10],[15,10]]), keep('Tricep Pushdown')||U([[20,8]])[0]]} ];
+    if(typeof workoutPRs==='function') try{ w.prs=workoutPRs(w).length; }catch(e){}
+  }
+  S.arrowDone.push(tag); localStorage.setItem(KEY, JSON.stringify(S));
+})();
 function loadState(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d && d.v===2) return {...seedState(), ...d}; }catch(e){} const s=seedState(); localStorage.setItem(KEY,JSON.stringify(s)); return s; }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); if(typeof queueStatus==='function') queueStatus(); if(typeof queueSync==='function') queueSync(); }
 
