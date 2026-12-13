@@ -1733,13 +1733,17 @@ function renderLogger(v){
   clearInterval(tickIv); tickIv=setInterval(()=>{ const el=$('#elapsed'); if(el && S.active) el.textContent=mmss((Date.now()-S.active.start)/1000); else clearInterval(tickIv); },1000);
   $('#aname').onblur=e=>{ A.name=e.target.textContent.trim()||A.name; save(); };
   const at=s=>s.split('.').map(Number);
-  $$('[data-f]').forEach(i=>i.onchange=()=>{ const [a,b]=at(i.dataset.i), s=A.exercises[a].sets[b], k=i.dataset.f, val=i.value===''?'':+i.value;
+  // Every keystroke is stored right away (nothing waits for the box to lose focus), and the screen is
+  // patched in place instead of redrawn, so the keyboard stays up when you move to the next box.
+  const setField=(i,final)=>{ const [a,b]=at(i.dataset.i), e=A.exercises[a], s=e.sets[b], k=i.dataset.f, val=i.value===''?'':+i.value;
     s[k]=val;
     if(k==='w'){ if(s.wl===undefined||s.wl===''||s._lsync!==false) { if('wl' in s) s.wl=val; }
-      A.exercises[a].sets.slice(b+1).forEach(n=>{ if(!n.done && (n.w===''||n.w==null)){ n.w=val; if('wl' in n) n.wl=val; } }); }
+      if(final) e.sets.slice(b+1).forEach(n=>{ if(!n.done && (n.w===''||n.w==null)){ n.w=val; if('wl' in n) n.wl=val; } }); }
     if(k==='r' && 'rl' in s && (s.rl===''||s._lsync!==false)) s.rl=val;
     if(k==='wl'||k==='rl') s._lsync=false;
-    save(); render(); });
+    save();
+    $$(`[data-f][data-i^="${a}."]`).forEach(x=>{ if(x===document.activeElement) return; const [,j]=at(x.dataset.i), v=e.sets[j][x.dataset.f]; x.value=v??''; }); };
+  $$('[data-f]').forEach(i=>{ i.oninput=()=>setField(i,false); i.onchange=()=>setField(i,true); });
   $$('[data-done]').forEach(b=>b.onclick=()=>{ const [a,i]=at(b.dataset.done), e=A.exercises[a], s=e.sets[i];
     if(!s.done){ if(s.r===''||s.r==null) s.r=s.tr||0; if('rl' in s && (s.rl===''||s.rl==null)) s.rl=s.r; if(s.w===''||s.w==null) s.w=0; if('wl' in s && (s.wl===''||s.wl==null)) s.wl=s.w; }
     s.done=!s.done; if(!s.done) delete s.feel; save();
@@ -1798,8 +1802,11 @@ function liveCoach(e, i, feel){
   e.live=msg;
 }
 function finishWorkout(){
-  const A=S.active; if(!A.exercises.some(e=>e.sets.some(s=>s.done))){ if(confirm('No sets are checked off. Discard this workout?')){ S.active=null; save(); render(); } return; }
-  const clean=A.exercises.map(e=>({name:e.name, uni:isUni(e), sets:e.sets.filter(s=>s.done).map(s=>{ const o={w:+s.w||0,r:+s.r||0,done:true};
+  const A=S.active; document.activeElement?.blur?.();
+  // A set counts when it's ticked or has reps typed in, so numbers entered without tapping the tick are kept.
+  const logged=s=>s.done || (s.r!==''&&s.r!=null) || ('rl' in s && s.rl!==''&&s.rl!=null);
+  if(!A.exercises.some(e=>e.sets.some(logged))){ if(confirm('No sets have reps entered. Discard this workout?')){ S.active=null; save(); render(); } return; }
+  const clean=A.exercises.map(e=>({name:e.name, uni:isUni(e), sets:e.sets.filter(logged).map(s=>{ if(s.r===''||s.r==null) s.r=s.rl; const o={w:+s.w||0,r:+s.r||0,done:true};
       if('wl' in s){ o.wl=+(s.wl===''?s.w:s.wl)||0; o.rl=+(s.rl===''?s.r:s.rl)||0; } if(s.feel) o.feel=s.feel; if(s.drops&&s.drops.length) o.drops=s.drops.filter(d=>d.r!=='').map(d=>({w:+d.w||0,r:+d.r||0})); return o; })})).filter(e=>e.sets.length);
   let w;
   if(A.editing){ w=S.workouts.find(x=>x.id===A.editing); Object.assign(w,{name:A.name, exercises:clean}); }
