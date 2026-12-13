@@ -86,6 +86,8 @@ h3{font-size:13px;margin:0;font-weight:500;letter-spacing:.06em;text-transform:u
 .hab .ctl{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .hab .ctl button{width:38px;height:38px;padding:0;font-size:20px}
 .hab .ctl input{width:84px;text-align:center;padding:8px 6px}
+.hab .ctl .hval{width:auto;min-width:84px;padding:0 10px;font-size:18px;font-weight:700;background:var(--card2);white-space:nowrap}
+.hab .ctl button.hval[data-hv]{height:38px}
 .hchk{width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;background:var(--card2);box-shadow:inset 0 0 0 2px var(--card3)}
 .hchk.on{background:var(--green);color:var(--green-ink);box-shadow:none}
 .hdots{display:flex;gap:5px;margin-top:10px}
@@ -1377,8 +1379,8 @@ function renderHabits(v){
       const dots=[...Array(7)].map((_,j)=>{ const k=dkey(addDays(parseKey(habDay),j-6)); return `<i class="${habitHit(h,k)?'on':habitPart(h,k)>0?'p':''}"></i>`; }).join('');
       let ctl;
       if(h.type==='check') ctl=`<button class="hchk ${val?'on':''}" data-hc="${i}">${val?'✓':''}</button>`;
-      else if(h.type==='count') ctl=`<button data-hm="${i}" data-dir="-1">−</button><div style="min-width:46px;text-align:center"><b style="font-size:18px">${val||0}</b></div><button data-hm="${i}" data-dir="1" class="${hit?'':'btn-green'}">+</button>`;
-      else ctl=`<input type="number" inputmode="decimal" step="any" data-hn="${i}" value="${val??''}" placeholder="${h.unit}">`;
+      else if(h.type==='count') ctl=`<button data-hm="${i}" data-dir="-1">−</button><button class="hval" data-hv="${i}" style="min-width:46px">${fq(val||0)}</button><button data-hm="${i}" data-dir="1" class="${hit?'':'btn-green'}">+</button>`;
+      else ctl=`<button class="hval" data-hv="${i}">${val==null||val===''?`<span class="sub">Enter</span>`:habValTxt(h,val)}</button>`;
       return `<div class="hab"><div class="row" style="gap:12px"><div class="ic">${h.icon}</div>
         <div class="grow tap" data-he="${i}" style="min-width:0"><div class="nm">${esc(h.name)} ${hit?'<span class="green">✓</span>':''}</div>
           <div class="sub small">${h.type==='check'?'Daily':`${h.lower?'Under':'Goal'} ${h.goal.toLocaleString()} ${esc(h.unit)}`}${h.id==='steps'&&(S.healthSteps||{})[habDay]!=null?' · <span style="color:#ff375f">♥</span> Apple Health':''}${st?` · <span class="orange">🔥 ${st}</span>`:''}</div></div>
@@ -1394,7 +1396,7 @@ function renderHabits(v){
   $$('[data-hup]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.hup; if(i>0){ [S.habitDefs[i-1],S.habitDefs[i]]=[S.habitDefs[i],S.habitDefs[i-1]]; save(); render(); } });
   $$('[data-hc]').forEach(b=>b.onclick=()=>{ const h=S.habitDefs[+b.dataset.hc]; setHabit(h.id,!habVal(h,habDay),habDay); render(); });
   $$('[data-hm]').forEach(b=>b.onclick=()=>{ const h=S.habitDefs[+b.dataset.hm]; setHabit(h.id,Math.max(0,(+habVal(h,habDay)||0)+(+b.dataset.dir)*(h.step||1)),habDay); render(); });
-  $$('[data-hn]').forEach(i=>i.onchange=()=>{ const h=S.habitDefs[+i.dataset.hn], x=parseFloat(i.value); setHabit(h.id,isNaN(x)?null:x,habDay); render(); });
+  $$('[data-hv]').forEach(b=>b.onclick=()=>habitValueSheet(S.habitDefs[+b.dataset.hv], habDay));
   $$('[data-he]').forEach(el=>el.onclick=()=>habitEdit(+el.dataset.he));
   bindSleepCard(); bindHealthQ();
 }
@@ -1451,6 +1453,35 @@ function bindHealthQ(){
   const w=$('#hqWhere'); if(w) w.onchange=()=>setHQ(habDay,e=>{ e.a.painWhere=w.value.trim(); });
   const n=$('#hqNote'); if(n) n.onchange=()=>setHQ(habDay,e=>{ e.note=n.value.trim(); });
   const ed=$('#hqEd'); if(ed) ed.onclick=()=>{ hqEdit=!hqEdit; render(); };
+}
+/* Edit one habit's value for one day. Hour habits (sleep) get hours + minutes. */
+const isHours=h=>/^(h|hr|hrs|hours?)$/i.test(h.unit||'');
+function habValTxt(h,v){ v=+v; if(isHours(h)){ const t=Math.round(v*60), hh=Math.floor(t/60), mm=t%60; return mm?`${hh}h ${mm}m`:`${hh} h`; }
+  return `${v>=1000?Math.round(v).toLocaleString():fq(v)} <span class="sub" style="font-size:13px">${esc(h.unit||'')}</span>`; }
+function habitValueSheet(h, day){
+  const cur=habVal(h,day), hrs=isHours(h), stepD=h.step&&h.type==='count'?h.step:hrs?0.25:h.goal>=1000?500:h.goal>=50?5:1;
+  const fromSleep=h.id==='sleep' && typeof SL==='function' ? SL().log.filter(n=>dkey(n.end)===day) : [];
+  const when=day===dkey()?'Today':parseKey(day).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  let v=cur==null||cur===''?null:+cur;
+  sheet(`<h2>${h.icon} ${esc(h.name)}</h2><div class="sub small" style="margin:-4px 0 14px">${when} · ${h.lower?'Under':'Goal'} ${hrs?habValTxt(h,h.goal):`${h.goal.toLocaleString()} ${esc(h.unit||'')}`}</div>
+    ${hrs?`<div class="row" style="gap:10px"><label class="f grow"><span>Hours</span><input type="number" inputmode="numeric" id="hvH" min="0" step="1"></label><label class="f grow"><span>Minutes</span><input type="number" inputmode="numeric" id="hvM" min="0" max="59" step="5"></label></div>`
+      :`<label class="f"><span>${esc(h.unit||'Value')}</span><input type="number" inputmode="decimal" step="any" id="hvN" style="font-size:24px;text-align:center"></label>`}
+    <div class="row" style="gap:8px;margin:4px 0 12px"><button class="grow" id="hvDn">− ${hrs?'15 min':fq(stepD)}</button><button class="grow" id="hvUp">+ ${hrs?'15 min':fq(stepD)}</button></div>
+    <div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${(hrs?[6,7,7.5,8,8.5,9]:[h.goal*0.5,h.goal,h.goal*1.25].map(x=>Math.round(x/stepD)*stepD)).map(x=>`<button class="chip" data-hq="${x}">${hrs?habValTxt(h,x):fq(x)}</button>`).join('')}</div>
+    ${h.id==='steps'&&(S.healthSteps||{})[day]!=null?`<div class="sub small" style="margin-bottom:12px"><span style="color:#ff375f">♥</span> Apple Health sent ${(+S.healthSteps[day]).toLocaleString()} for this day; its next update will replace your number.</div>`:''}
+    ${fromSleep.length?`<div class="sub small" style="margin-bottom:12px">Filled in from the sleep timer. Your number replaces it for this day; editing that night in the sleep timer sets it again.</div>`:''}
+    <div class="row"><button class="grow btn-ghost" id="hvClr">Clear</button><button class="grow btn-green" id="hvSave">Save</button></div>`, m=>{
+    const q=x=>m.querySelector(x);
+    const show=()=>{ if(hrs){ const t=v==null?null:Math.round(v*60); q('#hvH').value=t==null?'':Math.floor(t/60); q('#hvM').value=t==null?'':t%60; } else q('#hvN').value=v==null?'':v; };
+    const read=()=>{ if(hrs){ const H=q('#hvH').value, M=q('#hvM').value; v=H===''&&M===''?null:Math.round(((+H||0)+(+M||0)/60)*100)/100; } else { const x=parseFloat(q('#hvN').value); v=isNaN(x)?null:x; } };
+    m.querySelectorAll('input').forEach(i=>i.oninput=read);
+    const bump=d=>{ read(); v=Math.max(0,Math.round(((v||0)+d)*100)/100); show(); };
+    q('#hvUp').onclick=()=>bump(stepD); q('#hvDn').onclick=()=>bump(-stepD);
+    m.querySelectorAll('[data-hq]').forEach(b=>b.onclick=()=>{ v=+b.dataset.hq; show(); });
+    q('#hvClr').onclick=()=>{ setHabit(h.id,null,day); m.remove(); render(); };
+    q('#hvSave').onclick=()=>{ read(); setHabit(h.id,v,day); m.remove(); render(); };
+    show();
+  });
 }
 function habitEdit(i){
   const isNew=i==null, h=isNew?{id:'h_'+uid(),name:'',icon:'⭐',type:'check',goal:1,unit:'',step:1}:{...S.habitDefs[i]};
