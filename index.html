@@ -449,7 +449,95 @@ const LIB = {
   'Seated Calf Raise Machine':[['calves'],[]], 'Standing Calf Raise':[['calves'],[]],
   'Hip Abduction Machine':[['abductors'],['glutes']], 'Hip Adduction Machine':[['adductors'],[]],
   'Ab Crunch Machine':[['abs'],['obliques']], 'Cable Crunch':[['abs'],['obliques']], 'Hanging Leg Raise':[['abs'],['obliques'],0,1],
-  'Russian Twist':[['obliques'],['abs']], 'Plank':[['abs'],['obliques'],0,1]
+  'Russian Twist':[['obliques'],['abs']], 'Plank':[['abs'],['obliques'],0,1],
+  'Cable Chest Press':[['chest'],['upperChest','triceps','shoulders']],
+  'Single Arm Cable Chest Press':[['chest'],['triceps','shoulders'],1],
+  'Seated Cable Fly':[['chest'],['shoulders']],
+  'Incline Cable Fly':[['upperChest'],['shoulders']],
+  'Incline Cable Press':[['upperChest'],['shoulders','triceps']],
+  'Dumbbell Fly':[['chest'],['shoulders'],1],
+  'Decline Dumbbell Press':[['chest'],['triceps'],1],
+  'Dumbbell Squeeze Press':[['chest'],['triceps','upperChest']],
+  'Smith Machine Bench Press':[['chest'],['upperChest','triceps','shoulders']],
+  'Plate-Loaded Chest Press':[['chest'],['triceps','shoulders'],1],
+  'Decline Machine Press':[['chest'],['triceps']],
+  'Assisted Dip Machine':[['chest','triceps'],['shoulders']],
+  'Neutral Grip Lat Pulldown':[['lats','lowerLats'],['biceps']],
+  'Single Arm Cable Row':[['upperBack','lowerLats'],['lats','biceps'],1],
+  'Cable Pullover':[['lowerLats','lats'],[]],
+  'Seated Row Machine':[['upperBack','lowerLats'],['lats','biceps','rearDelts']],
+  'Chest Supported Row Machine':[['upperBack'],['lats','rearDelts','biceps']],
+  'Lat Pulldown Machine':[['lats'],['lowerLats','biceps']],
+  'Assisted Pull Up Machine':[['lats','upperBack'],['lowerLats','biceps']],
+  'High Row Machine':[['lats','upperBack'],['rearDelts','biceps'],1],
+  'Low Row Machine':[['lowerLats','upperBack'],['lats','biceps'],1],
+  'Chest Supported Dumbbell Row':[['upperBack'],['rearDelts','lats','biceps'],1],
+  'Cable Shrug':[['traps'],['forearms']],
+  'Shrug Machine':[['traps'],['forearms']],
+  'Smith Machine Shrug':[['traps'],['forearms']],
+  'Dumbbell Rear Delt Fly':[['rearDelts'],['upperBack'],1],
+  'Cable Rear Delt Row':[['rearDelts'],['upperBack','biceps'],1],
+  'Hyperextension':[['lowerBack'],['glutes','hamstrings'],0,1],
+  'Cable Shoulder Press':[['shoulders'],['sideDelts','triceps'],1],
+  'Smith Machine Shoulder Press':[['shoulders'],['sideDelts','triceps']],
+  'Seated Dumbbell Lateral Raise':[['sideDelts'],[],1],
+  'Lean-Away Dumbbell Lateral Raise':[['sideDelts'],[],1],
+  'Dumbbell Upright Row':[['sideDelts','traps'],['shoulders','biceps']],
+  'Behind-the-Back Cable Lateral Raise':[['sideDelts'],['rearDelts'],1],
+  'Cable Curl':[['biceps'],['forearms']],
+  'Single Arm Cable Curl':[['biceps'],['forearms'],1],
+  'Bayesian Cable Curl':[['biceps'],[],1],
+  'Overhead Cable Curl':[['biceps'],[],1],
+  'Incline Dumbbell Curl':[['biceps'],['forearms'],1],
+  'Dumbbell Preacher Curl':[['biceps'],[],1],
+  'Concentration Curl':[['biceps'],[],1],
+  'Spider Curl':[['biceps'],[],1],
+  'Bicep Curl Machine':[['biceps'],[]],
+  'EZ Bar Curl':[['biceps'],['forearms']],
+  'Cross Body Hammer Curl':[['biceps','forearms'],[],1],
+  'Rope Pushdown':[['triceps'],[]],
+  'Single Arm Cable Pushdown':[['triceps'],[],1],
+  'Reverse Grip Pushdown':[['triceps'],['forearms']],
+  'Cable Kickback':[['triceps'],[],1],
+  'Dumbbell Overhead Tricep Extension':[['triceps'],[]],
+  'Single Arm Dumbbell Overhead Extension':[['triceps'],[],1],
+  'Dumbbell Kickback':[['triceps'],[],1],
+  'Dumbbell Skull Crusher':[['triceps'],[],1],
+  'Tricep Extension Machine':[['triceps'],[]],
+  'Dumbbell Wrist Curl':[['forearms'],[],1],
+  'Dumbbell Reverse Wrist Curl':[['forearms'],[],1],
+  'Farmer Carry':[['forearms','traps'],['abs']],
+  'Goblet Squat':[['quads','glutes'],['adductors','abs']],
+  'Dumbbell Lunge':[['quads','glutes'],['hamstrings','adductors'],1],
+  'Dumbbell Step Up':[['quads','glutes'],['hamstrings'],1],
+  'Smith Machine Squat':[['quads','glutes'],['adductors']],
+  'Pendulum Squat':[['quads'],['glutes']],
+  'Belt Squat':[['quads','glutes'],['adductors']],
+  'Single Leg Extension':[['quads'],[],1],
+  'Single Leg Press':[['quads','glutes'],['adductors'],1],
+  'Dumbbell Romanian Deadlift':[['hamstrings','glutes'],['lowerBack','forearms']],
+  'Single Leg Dumbbell RDL':[['hamstrings','glutes'],['lowerBack'],1],
+  'Standing Single Leg Curl Machine':[['hamstrings'],['calves'],1],
+  'Standing Cable Leg Curl':[['hamstrings'],[],1],
+  'Cable Pull Through':[['glutes','hamstrings'],['lowerBack']],
+  'Glute Ham Raise':[['hamstrings'],['glutes','calves'],0,1],
+  'Hip Thrust Machine':[['glutes'],['hamstrings']],
+  'Glute Kickback Machine':[['glutes'],['hamstrings'],1],
+  'Cable Glute Kickback':[['glutes'],['hamstrings'],1],
+  'Dumbbell Hip Thrust':[['glutes'],['hamstrings']],
+  'Smith Machine Hip Thrust':[['glutes'],['hamstrings']],
+  'Cable Hip Abduction':[['abductors'],['glutes'],1],
+  'Cable Hip Adduction':[['adductors'],[],1],
+  'Standing Calf Raise Machine':[['calves'],[]],
+  'Leg Press Calf Raise':[['calves'],[]],
+  'Single Leg Dumbbell Calf Raise':[['calves'],[],1],
+  'Smith Machine Calf Raise':[['calves'],[]],
+  'Cable Woodchopper':[['obliques'],['abs'],1],
+  'Pallof Press':[['obliques'],['abs'],1],
+  'Dumbbell Side Bend':[['obliques'],[],1],
+  'Decline Sit Up':[['abs'],['obliques'],0,1],
+  "Captain's Chair Leg Raise":[['abs'],['obliques'],0,1],
+  'Torso Rotation Machine':[['obliques'],['abs']]
 };
 /* =====================================================================
    FORM TIPS — s: setup · h: how to do it · x: avoid injury · e: make it count
@@ -795,7 +883,96 @@ TIPS['Smith Machine Wide Row']={s:['Bar at about knee height; overhand grip wide
   x:['Keep your back flat and the torso angle fixed — no jerking the weight up.'],
   e:['Squeeze your shoulder blades together at the top for a beat.']};
 TIPS['Cable Upright Rows']=TIPS['Upright Row']; TIPS['Cable Reverse Forearm Curl']=TIPS['Reverse Curl'];
-function tipsFor(name){ return TIPS[name] || TIPS_GENERIC; }
+TIPS["Cable Chest Press"]={s:["Stand in the middle of a cable station, handles at chest height, one foot forward."],h:["Press the handles forward and slightly together until your arms are straight, then let them come back to chest level."]};
+TIPS["Single Arm Cable Chest Press"]={s:["Handle at chest height, stand side-on to the stack in a split stance."],h:["Press the handle straight out in front of your chest without twisting your torso."]};
+TIPS["Seated Cable Fly"]={s:["Bench between two cable stacks, pulleys at shoulder height, slight bend in the elbows."],h:["Bring the handles together in a wide hug in front of your chest, then open slowly until you feel a stretch."]};
+TIPS["Incline Cable Fly"]={s:["Incline bench at 30\u00b0 between low pulleys."],h:["Sweep the handles up and together over your upper chest, keeping the same slight elbow bend."]};
+TIPS["Incline Cable Press"]={s:["Incline bench at 30\u00b0 between low pulleys, handles at your shoulders."],h:["Press up and slightly together over your upper chest, then lower under control."]};
+TIPS["Dumbbell Fly"]={s:["Lie flat, dumbbells over your chest, palms facing, elbows softly bent."],h:["Open your arms in a wide arc until you feel a chest stretch, then hug them back together."]};
+TIPS["Decline Dumbbell Press"]={s:["Decline bench with your legs hooked in; dumbbells at the sides of your lower chest."],h:["Press up and slightly together, then lower to a comfortable stretch."]};
+TIPS["Dumbbell Squeeze Press"]={s:["Lie flat and press two dumbbells together over your chest."],h:["Keep squeezing them together as you lower to your chest and press back up."]};
+TIPS["Smith Machine Bench Press"]={s:["Flat bench under the Smith bar so it touches your mid-chest; grip just outside shoulder width."],h:["Unhook, lower to your mid-chest with elbows about 45\u00b0 from your body, press back up."]};
+TIPS["Plate-Loaded Chest Press"]={s:["Seat so the handles line up with your mid-chest; back flat on the pad."],h:["Press the handles forward until your arms are almost straight, then return slowly."]};
+TIPS["Decline Machine Press"]={s:["Seat so the handles start level with your lower chest."],h:["Press down and forward until your arms are straight, then return under control."]};
+TIPS["Assisted Dip Machine"]={s:["Kneel on the pad; more weight means more help."],h:["Lower until your shoulders are just below your elbows, then press back to straight arms."]};
+TIPS["Neutral Grip Lat Pulldown"]={s:["V-bar or parallel handles on the pulldown; thighs under the pad."],h:["Pull the handles to your upper chest, elbows driving down to your sides."]};
+TIPS["Single Arm Cable Row"]={s:["Single handle at the low or mid pulley; sit or stand braced."],h:["Row the handle to your hip, elbow close to your side, then reach forward for a stretch."]};
+TIPS["Cable Pullover"]={s:["Rope or straight bar at the high pulley; step back and hinge slightly."],h:["Keep your arms nearly straight and sweep the handle down to your thighs, then let it rise slowly."]};
+TIPS["Seated Row Machine"]={s:["Chest against the pad, seat so the handles are at mid-chest."],h:["Row the handles back, squeezing your shoulder blades, then return slowly."]};
+TIPS["Chest Supported Row Machine"]={s:["Chest on the pad, feet planted."],h:["Pull the handles back with your elbows, pause, and lower until your arms are straight."]};
+TIPS["Lat Pulldown Machine"]={s:["Plate-loaded or selectorized pulldown; thighs locked under the pad."],h:["Drive your elbows down and back to bring the handles to your upper chest."]};
+TIPS["Assisted Pull Up Machine"]={s:["Kneel or stand on the platform; more weight means more help."],h:["Pull your chin over the bar, then lower to straight arms."]};
+TIPS["High Row Machine"]={s:["Seat so the handles are just above your head when your arms are straight."],h:["Pull the handles down and back toward your shoulders, one or both arms."]};
+TIPS["Low Row Machine"]={s:["Chest on the pad, handles low and in front."],h:["Row the handles to your hips, keeping your elbows close."]};
+TIPS["Chest Supported Dumbbell Row"]={s:["Lie face down on an incline bench at 30\u201345\u00b0, dumbbells hanging."],h:["Row both dumbbells up, squeezing your shoulder blades, then lower to a full stretch."]};
+TIPS["Cable Shrug"]={s:["Straight bar at the low pulley, stand close to the stack."],h:["Shrug your shoulders straight up toward your ears, pause, then lower slowly."]};
+TIPS["Shrug Machine"]={s:["Stand or sit under the pads or handles, arms straight."],h:["Lift your shoulders straight up, hold a beat, lower slowly."]};
+TIPS["Smith Machine Shrug"]={s:["Bar at mid-thigh, grip just outside your hips."],h:["Shrug straight up without rolling your shoulders, then lower."]};
+TIPS["Dumbbell Rear Delt Fly"]={s:["Hinge forward or sit leaning over your knees, dumbbells hanging, slight elbow bend."],h:["Raise the dumbbells out to the sides leading with your elbows, then lower slowly."]};
+TIPS["Cable Rear Delt Row"]={s:["Rope or handle at chest height."],h:["Row toward your face with your elbows high and wide."]};
+TIPS["Hyperextension"]={s:["45\u00b0 or 90\u00b0 back-extension bench, pad just below your hips."],h:["Lower your torso with a flat back, then raise it until your body is in a straight line."]};
+TIPS["Cable Shoulder Press"]={s:["Handles at the low pulleys, sit or stand between the stacks with them at your shoulders."],h:["Press overhead until your arms are straight, then lower to shoulder height."]};
+TIPS["Smith Machine Shoulder Press"]={s:["Upright bench under the Smith bar; bar in front of your face at chin height."],h:["Press up to straight arms, lower to your chin under control."]};
+TIPS["Seated Dumbbell Lateral Raise"]={s:["Sit tall at the end of a bench, dumbbells at your sides."],h:["Raise them out to the sides to shoulder height, pinkies slightly up, then lower slowly."]};
+TIPS["Lean-Away Dumbbell Lateral Raise"]={s:["Hold a post with one hand and lean away, dumbbell in the other hand."],h:["Raise the dumbbell out to shoulder height, lower slowly; the lean keeps tension at the bottom."]};
+TIPS["Dumbbell Upright Row"]={s:["Dumbbells in front of your thighs."],h:["Pull them up close to your body leading with the elbows, to lower-chest height."]};
+TIPS["Behind-the-Back Cable Lateral Raise"]={s:["Low pulley; the cable runs behind your back to the working hand."],h:["Raise your arm out to the side to shoulder height, then lower slowly."]};
+TIPS["Cable Curl"]={s:["Straight or EZ bar at the low pulley, elbows at your sides."],h:["Curl the bar up without moving your elbows forward, then lower to straight arms."]};
+TIPS["Single Arm Cable Curl"]={s:["Single handle at the low pulley."],h:["Curl the handle up, squeeze, and lower slowly to a full stretch."]};
+TIPS["Bayesian Cable Curl"]={s:["Low pulley behind you; step forward so your arm is pulled slightly back."],h:["Curl the handle forward and up, keeping your elbow behind your body."]};
+TIPS["Overhead Cable Curl"]={s:["Pulleys at shoulder height or above; arms out to the sides."],h:["Curl the handles toward your ears, keeping your upper arms still."]};
+TIPS["Incline Dumbbell Curl"]={s:["Bench at 45\u201360\u00b0, arms hanging straight down behind your torso."],h:["Curl without letting your elbows drift forward, then lower to a full stretch."]};
+TIPS["Dumbbell Preacher Curl"]={s:["Upper arm flat on the preacher pad."],h:["Curl up, then lower slowly until your arm is almost straight."]};
+TIPS["Concentration Curl"]={s:["Sit, elbow braced against the inside of your thigh."],h:["Curl the dumbbell toward your shoulder, squeeze, lower slowly."]};
+TIPS["Spider Curl"]={s:["Lie chest-down on an incline bench, arms hanging straight down."],h:["Curl both dumbbells up, squeeze at the top, lower under control."]};
+TIPS["Bicep Curl Machine"]={s:["Seat so your elbows line up with the machine's pivot."],h:["Curl the handles up, then lower slowly to almost straight arms."]};
+TIPS["EZ Bar Curl"]={s:["EZ bar on the angled grips, elbows at your sides."],h:["Curl up without swinging, then lower to straight arms."]};
+TIPS["Cross Body Hammer Curl"]={s:["Dumbbells at your sides, thumbs up."],h:["Curl each dumbbell across your body toward the opposite shoulder."]};
+TIPS["Rope Pushdown"]={s:["Rope at the high pulley, elbows pinned to your sides."],h:["Push down and spread the rope apart at the bottom, then let it rise to 90\u00b0."]};
+TIPS["Single Arm Cable Pushdown"]={s:["Single handle at the high pulley."],h:["Press down until your arm is straight, elbow fixed at your side."]};
+TIPS["Reverse Grip Pushdown"]={s:["Straight bar at the high pulley, palms up."],h:["Press down to straight arms without letting your elbows flare."]};
+TIPS["Cable Kickback"]={s:["Low pulley, hinge forward with your upper arm tucked by your side."],h:["Straighten your arm back behind you, pause, return slowly."]};
+TIPS["Dumbbell Overhead Tricep Extension"]={s:["Sit tall, one dumbbell held in both hands overhead."],h:["Lower it behind your head by bending your elbows, then press back up."]};
+TIPS["Single Arm Dumbbell Overhead Extension"]={s:["Dumbbell overhead in one hand, elbow pointing up."],h:["Lower behind your head, then straighten your arm."]};
+TIPS["Dumbbell Kickback"]={s:["Hinge forward, upper arm parallel to the floor and tucked in."],h:["Straighten your arm back, squeeze, lower slowly."]};
+TIPS["Dumbbell Skull Crusher"]={s:["Lie flat, dumbbells over your shoulders, palms facing."],h:["Bend your elbows to lower the dumbbells beside your head, then press back up."]};
+TIPS["Tricep Extension Machine"]={s:["Seat so your elbows sit on the pad in line with the pivot."],h:["Press the handles down until your arms are straight, return slowly."]};
+TIPS["Dumbbell Wrist Curl"]={s:["Forearms on your thighs or a bench, palms up, wrists past the edge."],h:["Let the dumbbell roll to your fingertips, then curl your wrist up."]};
+TIPS["Dumbbell Reverse Wrist Curl"]={s:["Forearms resting, palms down, wrists past the edge."],h:["Lift the back of your hand toward you, lower slowly."]};
+TIPS["Farmer Carry"]={s:["Heavy dumbbells at your sides, stand tall."],h:["Walk with short steps, shoulders back, for a set distance or time."]};
+TIPS["Goblet Squat"]={s:["Hold one dumbbell at your chest, feet shoulder width."],h:["Squat down between your knees with your chest up, then stand."]};
+TIPS["Dumbbell Lunge"]={s:["Dumbbells at your sides."],h:["Step forward and lower until both knees are about 90\u00b0, then push back up."]};
+TIPS["Dumbbell Step Up"]={s:["Knee-height box or bench, dumbbells at your sides."],h:["Drive through the top foot to stand on the box, lower slowly."]};
+TIPS["Smith Machine Squat"]={s:["Bar on your upper back, feet slightly in front of the bar."],h:["Squat to at least parallel, then drive up."]};
+TIPS["Pendulum Squat"]={s:["Back on the pad, shoulders under the pads, feet mid-platform."],h:["Lower as deep as you can control, then drive back up."]};
+TIPS["Belt Squat"]={s:["Belt around your hips, hands on the rails."],h:["Squat straight down and stand back up, keeping your chest tall."]};
+TIPS["Single Leg Extension"]={s:["Leg-extension machine, one leg at a time."],h:["Straighten your knee fully, squeeze, lower slowly."]};
+TIPS["Single Leg Press"]={s:["One foot in the middle of the platform."],h:["Lower until your knee is about 90\u00b0, press back without locking out."]};
+TIPS["Dumbbell Romanian Deadlift"]={s:["Dumbbells in front of your thighs, soft knees."],h:["Push your hips back and slide the dumbbells down your legs until you feel a stretch, then stand."]};
+TIPS["Single Leg Dumbbell RDL"]={s:["Dumbbell in the hand opposite the standing leg."],h:["Hinge forward as the free leg rises behind you, then stand back up."]};
+TIPS["Standing Single Leg Curl Machine"]={s:["Pad just above your heel, hips against the support."],h:["Curl your heel toward your glute, lower slowly."]};
+TIPS["Standing Cable Leg Curl"]={s:["Ankle strap at the low pulley, face the stack."],h:["Curl your heel up toward your glute, keeping your thigh still."]};
+TIPS["Cable Pull Through"]={s:["Rope at the low pulley, face away and step out."],h:["Hinge back letting the rope pass between your legs, then drive your hips forward."]};
+TIPS["Glute Ham Raise"]={s:["Feet locked in, knees on the pad."],h:["Lower your body forward under control, then curl yourself back up."]};
+TIPS["Hip Thrust Machine"]={s:["Pad across your hips, upper back on the support."],h:["Drive your hips up until your body is flat, squeeze, lower."]};
+TIPS["Glute Kickback Machine"]={s:["Chest on the pad, foot on the platform."],h:["Push the platform back and up by extending your hip, return slowly."]};
+TIPS["Cable Glute Kickback"]={s:["Ankle strap at the low pulley, hold the frame."],h:["Kick your leg straight back by squeezing your glute, return slowly."]};
+TIPS["Dumbbell Hip Thrust"]={s:["Upper back on a bench, dumbbell on your hips."],h:["Drive your hips up to a flat line, squeeze, lower."]};
+TIPS["Smith Machine Hip Thrust"]={s:["Bar across your hips with a pad, upper back on a bench."],h:["Drive up to full hip extension, pause, lower."]};
+TIPS["Cable Hip Abduction"]={s:["Ankle strap at the low pulley on the far leg."],h:["Sweep your leg out to the side away from the stack, return slowly."]};
+TIPS["Cable Hip Adduction"]={s:["Ankle strap at the low pulley on the near leg."],h:["Pull your leg across in front of your body, return slowly."]};
+TIPS["Standing Calf Raise Machine"]={s:["Shoulders under the pads, balls of your feet on the edge."],h:["Rise as high as you can, pause, lower to a deep stretch."]};
+TIPS["Leg Press Calf Raise"]={s:["Balls of your feet on the bottom edge of the leg-press platform."],h:["Push the platform with your toes, pause, lower slowly."]};
+TIPS["Single Leg Dumbbell Calf Raise"]={s:["Dumbbell in one hand, the ball of the same foot on a step."],h:["Rise all the way up, lower to a full stretch."]};
+TIPS["Smith Machine Calf Raise"]={s:["Bar on your upper back, balls of your feet on a plate or step."],h:["Rise up, pause, lower slowly."]};
+TIPS["Cable Woodchopper"]={s:["Handle at the high pulley, stand side-on."],h:["Rotate and pull the handle diagonally down across your body, arms long."]};
+TIPS["Pallof Press"]={s:["Handle at chest height, stand side-on to the stack."],h:["Press the handle straight out and hold, resisting the twist."]};
+TIPS["Dumbbell Side Bend"]={s:["Dumbbell in one hand, stand tall."],h:["Bend sideways toward the dumbbell, then come back up past straight."]};
+TIPS["Decline Sit Up"]={s:["Decline bench, feet locked."],h:["Curl your torso up, then lower slowly."]};
+TIPS["Captain's Chair Leg Raise"]={s:["Forearms on the pads, back against the support."],h:["Raise your knees or straight legs up, lower slowly without swinging."]};
+TIPS["Torso Rotation Machine"]={s:["Sit with your knees locked in and chest on the pad."],h:["Rotate against the resistance, return slowly; do both sides."]};
+// Short tips fill in the general safety and progress notes they don't have.
+function tipsFor(name){ const t=TIPS[name]; return t?{...TIPS_GENERIC,...t}:TIPS_GENERIC; }
 function exInfo(name){
   const c = S && S.customEx[name]; if(c) return {p:c.p||[], s:c.s||[], uni:!!c.uni, bw:!!c.bw};
   const l = LIB[name]; if(l) return {p:l[0], s:l[1], uni:!!l[2], bw:!!l[3]};
@@ -1711,28 +1888,62 @@ function editRoutine(id){
     m.querySelector('#delR').onclick=()=>{ if(confirm(`Delete "${r.name}"? Past workouts stay in your history.`)){ S.routines=S.routines.filter(x=>x.id!==id); save(); m.remove(); render(); } };
   });
 }
+/* equipment, from the exercise name (or bodyweight flag) */
+const EQUIP=['Cable','Dumbbell','Machine','Barbell','Bodyweight'];
+function equipOf(n){ const x=n.toLowerCase(), i=exInfo(n);
+  if(/cable|pushdown|face pull|pallof|woodchopper|pull through|crossover|pulldown(?! machine)|straight arm/.test(x)) return 'Cable';
+  if(/machine|smith|plate-loaded/.test(x)) return 'Machine';
+  if(/dumbbell|bulgarian|goblet|concentration|spider curl|arnold|farmer|hammer curl|lateral raise(?!.*(cable|machine))|front raise(?!.*cable)/.test(x)) return 'Dumbbell';
+  if(i.bw||/^(pull ups|chin ups|dips|push ups|plank|hanging|hyperextension|glute ham|decline sit|captain|russian twist|lunges)/.test(x)) return 'Bodyweight';
+  if(/machine|smith|pec fly|pec deck|leg press|hack squat|pendulum|belt squat|leg extension|leg curl|mts row|calf raise|reverse pec|t-bar|plate-loaded/.test(x)) return 'Machine';
+  return 'Barbell'; }
+const SYN={db:'dumbbell',dbs:'dumbbell',bb:'barbell',ohp:'overhead press',rdl:'romanian deadlift',tri:'tricep',tris:'tricep',bi:'bicep',bis:'bicep',lat:'lat',lats:'lat',delt:'delt',delts:'delt',abs:'abs',ham:'hamstring',hams:'hamstring',quad:'quad',quads:'quad',glute:'glute',glutes:'glute'};
+const normWord=w=>{ w=w.toLowerCase().replace(/[^a-z0-9]/g,''); return w.length>3&&w.endsWith('s')&&!w.endsWith('ss')?w.slice(0,-1):w; };
+function exSearch(n,q){ // every typed word must start a word of the name, its muscles or its equipment
+  const toks=q.toLowerCase().split(/\s+/).filter(Boolean).flatMap(t=>(SYN[t]||t).split(' ')).map(normWord).filter(Boolean); if(!toks.length) return 1;
+  const i=exInfo(n), nameW=n.split(/[\s\-\/()]+/).map(normWord), musP=i.p.flatMap(k=>MUSCLES[k].split(' ')).map(normWord), musS=i.s.flatMap(k=>MUSCLES[k].split(' ')).map(normWord), eq=normWord(equipOf(n));
+  let score=0;
+  for(const t of toks){ if(nameW.some(w=>w.startsWith(t))) score+=3; else if(musP.some(w=>w.startsWith(t))) score+=2; else if(eq.startsWith(t)) score+=2; else if(musS.some(w=>w.startsWith(t))) score+=1; else return 0; }
+  if(n.toLowerCase().startsWith(q.trim().toLowerCase())) score+=5;
+  return score; }
 function pickExercise(cb){
   const names=()=>[...new Set([...Object.keys(S.customEx),...Object.keys(LIB)])].sort();
-  const m=sheet(`<h2>Add exercise</h2><input id="q" placeholder="Search exercises" style="margin-bottom:10px">
-    <div class="chips" id="mf" style="margin-bottom:8px"><button class="chip on" data-m="">All</button>${Object.entries(MUSCLES).map(([k,v])=>`<button class="chip" data-m="${k}">${v}</button>`).join('')}</div>
-    <div id="list"></div>
+  const used={}; S.workouts.forEach(w=>w.exercises.forEach(e=>used[e.name]=(used[e.name]||0)+1));
+  const m=sheet(`<div class="fhead"><h2 style="margin:0 0 8px">Add exercise</h2>
+      <input id="q" type="search" placeholder="Search — e.g. cable curl, db chest, triceps" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-bottom:8px">
+      <div class="chips" id="eqf" style="margin-bottom:6px;flex-wrap:nowrap"><button class="chip on" data-e="">Any equipment</button>${EQUIP.map(e=>`<button class="chip" data-e="${e}">${e}</button>`).join('')}</div>
+      <div class="chips" id="mf" style="margin-bottom:8px;flex-wrap:nowrap"><button class="chip on" data-m="">All muscles</button>${Object.entries(MUSCLES).map(([k,v])=>`<button class="chip" data-m="${k}">${v}</button>`).join('')}</div></div>
+    <div id="list" style="min-height:60vh"></div>
     <details style="margin-top:12px"><summary class="chip" style="display:inline-flex">+ Create custom exercise</summary>
       <div style="margin-top:10px"><label class="f"><span>Name</span><input id="cn"></label>
       <label class="f"><span>Main muscle</span><select id="cp">${Object.entries(MUSCLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="f"><span>Also works (optional)</span><select id="cs"><option value="">—</option>${Object.entries(MUSCLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="row" style="margin-bottom:12px"><input type="checkbox" id="cu" style="width:auto"> One arm/leg at a time (log R and L)</label>
       <button class="block btn-green" id="cadd">Create & add</button></div></details>`, m=>{
-    let mf='';
-    const draw=()=>{ const q=m.querySelector('#q').value.toLowerCase();
-      m.querySelector('#list').innerHTML=names().filter(n=>n.toLowerCase().includes(q) && (!mf||exInfo(n).p.includes(mf))).map(n=>
-        `<div class="li tap" data-n="${esc(n)}"><div class="row between"><div style="font-weight:600">${esc(n)}</div><button data-tips="${esc(n)}" class="chip" style="font-size:12px;padding:4px 9px">ⓘ</button></div><div class="s small">${exInfo(n).p.map(k=>MUSCLES[k]).join(', ')}${exInfo(n).uni?' · R/L':''}${S.customEx[n]?' · custom':''}</div></div>`).join('')||'<div class="empty">No match — create it below.</div>';
-      m.querySelectorAll('[data-n]').forEach(el=>el.onclick=()=>{ m.remove(); cb(el.dataset.n); }); };
-    m.querySelector('#q').oninput=draw;
-    m.querySelectorAll('#mf [data-m]').forEach(b=>b.onclick=()=>{ mf=b.dataset.m; m.querySelectorAll('#mf .chip').forEach(c=>c.classList.toggle('on',c===b)); draw(); });
+    let mf='', ef='';
+    const sheetEl=m.querySelector('.sheet'), q=m.querySelector('#q');
+    const row=n=>`<div class="li tap" data-n="${esc(n)}"><div class="row between"><div style="font-weight:600">${esc(n)}</div><button data-tips="${esc(n)}" class="chip" style="font-size:12px;padding:4px 9px">ⓘ</button></div><div class="s small">${exInfo(n).p.map(k=>MUSCLES[k]).join(', ')} · ${equipOf(n)}${exInfo(n).uni?' · R/L':''}${S.customEx[n]?' · custom':''}${used[n]?` · done ${used[n]}×`:''}</div></div>`;
+    const draw=()=>{ const qq=q.value.trim();
+      const pool=names().filter(n=>(!mf||exInfo(n).p.includes(mf)||exInfo(n).s.includes(mf)) && (!ef||equipOf(n)===ef));
+      let html;
+      if(qq){ const hits=pool.map(n=>{ const b=exSearch(n,qq); return [n,b&&b+(mf&&exInfo(n).p.includes(mf)?1:0)+(used[n]?1:0)]; }).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+        html=hits.map(x=>row(x[0])).join(''); }
+      else { const mine=pool.filter(n=>used[n]).sort((a,b)=>used[b]-used[a]), rest=pool.filter(n=>!used[n]);
+        if(mf) pool.sort((a,b)=>(exInfo(b).p.includes(mf)-exInfo(a).p.includes(mf))||a.localeCompare(b));
+        html=(mine.length&&!mf?`<div class="eyebrow" style="margin:6px 0 2px">Your exercises</div>${mine.map(row).join('')}<div class="eyebrow" style="margin:14px 0 2px">All exercises</div>${rest.map(row).join('')}`:pool.map(row).join('')); }
+      m.querySelector('#list').innerHTML=html||'<div class="empty">No match — try fewer words, or create it below.</div>';
+      m.querySelectorAll('#list [data-n]').forEach(el=>el.onclick=e=>{ if(e.target.closest('[data-tips]')) return; m.remove(); cb(el.dataset.n); });
+    };
+    q.oninput=()=>{ draw(); sheetEl.scrollTop=0; };
+    q.onkeydown=e=>{ if(e.key==='Enter'){ const f=m.querySelector('#list [data-n]'); if(f){ e.preventDefault(); m.remove(); cb(f.dataset.n); } } };
+    const pick=(sel,attr,set)=>m.querySelectorAll(sel).forEach(b=>b.onclick=()=>{ set(b.dataset[attr]); m.querySelectorAll(sel).forEach(c=>c.classList.toggle('on',c===b)); draw(); sheetEl.scrollTop=0; });
+    pick('#mf [data-m]','m',v=>mf=v); pick('#eqf [data-e]','e',v=>ef=v);
     m.querySelector('#cadd').onclick=()=>{ const n=m.querySelector('#cn').value.trim(); if(!n) return;
       S.customEx[n]={p:[m.querySelector('#cp').value], s:m.querySelector('#cs').value?[m.querySelector('#cs').value]:[], uni:m.querySelector('#cu').checked}; save(); m.remove(); cb(n); };
     draw();
   });
+  const sheetEl=m.querySelector('.sheet'); sheetEl.classList.add('tall'); m.classList.add('full'); fitVisible(m);
+  return m;
 }
 
 /* =====================================================================
