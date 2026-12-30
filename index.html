@@ -2096,28 +2096,51 @@ function bmr(){ const P=S.profile, lb=latestWeight()||P.bodyweight; if(!P.age||!
   return 10*lb*0.4536 + 6.25*P.heightIn*2.54 - 5*P.age + (P.sex==='m'?5:-161); }
 /* Returns {cal, met, how} using: heart rate (Keytel) when given, else pace-based METs (ACSM) for run/walk/bike,
    else activity METs × intensity — scaled by your own resting metabolism (Mifflin-St Jeor) when age/height/sex are set. */
-function cardioCalories(type, min, dist, intensity, hr){
+function cardioCalories(type, min, dist, intensity, hr, gain){
   const P=S.profile, lb=latestWeight()||P.bodyweight, kg=lb*0.4536, h=min/60; if(!min) return {cal:0, how:''};
   if(hr && P.age && P.sex){
     const perMin = P.sex==='m' ? (-55.0969+0.6309*hr+0.1988*kg+0.2017*P.age)/4.184 : (-20.4022+0.4472*hr-0.1263*kg+0.074*P.age)/4.184;
     return {cal:Math.max(0,Math.round(perMin*min)), how:`Heart-rate formula (Keytel): avg ${hr} bpm · ${fw(lb)} lb · ${P.age} y · ${P.sex==='m'?'male':'female'}`};
   }
   let met=MET[type]*INTENSITY[intensity][0], paceTxt='';
-  if(dist && min){ const mpm=dist*1609.34/min, mph=dist/h;
-    if(type==='Run' && mpm>110){ met=(0.2*mpm+3.5)/3.5; paceTxt=`pace ${mmss(min*60/dist)}/mi`; }
-    else if(type==='Walk'||type==='Hike'){ met=(0.1*Math.min(mpm,134)+3.5)/3.5*(type==='Hike'?1.5:1); paceTxt=`pace ${mmss(min*60/dist)}/mi`; }
+  if(dist && min){ const mpm=dist*1609.34/min, mph=dist/h, g=+gain>0?Math.min(.15,gain*0.3048/(dist*1609.34)):0, up=g?`, +${Math.round(gain)} ft`:'';
+    // ACSM walking and running equations (ml O2/kg/min), incl. the climbing term from elevation gain
+    const walkV=v=>0.1*Math.min(v,134)+1.8*v*g+3.5, runV=v=>0.2*v+0.9*v*g+3.5;
+    if(type==='Run'){ const t=Math.max(0,Math.min(1,(mpm-80)/30)); // slower than ~14:40/mi blends toward walking, so slow run-walks aren't overcounted
+      met=((1-t)*walkV(mpm)+t*runV(mpm))/3.5; paceTxt=`pace ${mmss(min*60/dist)}/mi${t<1?(t>0?' run-walk':' walking pace'):''}${up}`; }
+    else if(type==='Walk'||type==='Hike'){ met=walkV(mpm)/3.5*(type==='Hike'?(g?1.15:1.5):1); paceTxt=`pace ${mmss(min*60/dist)}/mi${up}`; }
     else if(type==='Bike'){ met=mph<10?4:mph<12?6.8:mph<14?8:mph<16?10:mph<20?12:15.8; paceTxt=`${mph.toFixed(1)} mph`; } }
   const B=bmr();
   const cal = B ? met*(B/24)*h : met*kg*h;
   return {cal:Math.round(cal), met, how:`${met.toFixed(1)} METs${paceTxt?` (${paceTxt})`:` · ${INTENSITY[intensity][1].toLowerCase()}`} × ${B?`your resting burn ${Math.round(B).toLocaleString()} cal/day (${fw(lb)} lb, ${Math.floor(P.heightIn/12)}'${P.heightIn%12}", ${P.age} y, ${P.sex==='m'?'male':'female'})`:`${fw(lb)} lb body weight`} × ${dur(min)}`};
 }
+/* Links distance, time and pace inputs: the two you touched last decide the third. */
+(function recalcCardio(){ if((S.calV||0)>=2) return;
+  (S.cardio||[]).forEach(c=>{ if(c.est!==false&&c.dist&&c.min&&['Run','Walk','Hike'].includes(c.type)) c.cal=cardioCalories(c.type,+c.min,+c.dist,c.intensity||'moderate',c.hr||0,c.gain||0).cal; });
+  S.calV=2; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} })();
+function paceLink(q,o){
+  let order=o.hasDist?['time','dist']:['time','pace']; const dist=q(o.dist), pm=q(o.pm), ps=q(o.ps);
+  const getPace=()=>pm.value===''&&ps.value===''?0:(+pm.value||0)*60+(+ps.value||0);
+  const setPace=x=>{ x=Math.round(x); if(!isFinite(x)||x<=0||x>5999) return; pm.value=Math.floor(x/60); ps.value=z2(x%60); };
+  const solve=()=>{ const der=['time','dist','pace'].find(g=>!order.includes(g)), T=o.getSec(), D=+dist.value||0, P=getPace();
+    if(der==='pace'&&T&&D) setPace(T/D); else if(der==='time'&&P&&D) o.setSec(P*D); else if(der==='dist'&&T&&P) dist.value=+(T/P).toFixed(2);
+    o.onUpd&&o.onUpd(); };
+  const touch=g=>()=>{ order=[g,...order.filter(x=>x!==g)].slice(0,2); solve(); };
+  o.timeEls.forEach(e=>e.addEventListener('input',touch('time'))); dist.addEventListener('input',touch('dist')); [pm,ps].forEach(e=>e.addEventListener('input',touch('pace')));
+  solve();
+}
+const paceRowHTML=(pm,ps,extra='')=>`<div class="row" style="align-items:flex-end"><div class="grow"><div class="sub small" style="margin:0 0 5px 4px">Avg pace</div>
+    <div class="row" style="margin-bottom:12px;gap:6px;align-items:center"><input type="number" id="${pm}" inputmode="numeric" min="0" placeholder="min"><span class="sub">:</span>
+      <input type="number" id="${ps}" inputmode="numeric" min="0" max="59" placeholder="sec"><span class="sub" style="white-space:nowrap">/mi</span></div></div>${extra}</div>`;
 function cardioSheet(){
   const P=S.profile, missing=!(P.age&&P.heightIn&&P.sex);
   sheet(`<h2>Log cardio & activities</h2>
     <button class="block" id="cgps" style="margin-bottom:12px">📍 Track it live with GPS instead</button>
     <div class="chips" id="ct" style="flex-wrap:wrap;margin-bottom:12px">${Object.keys(MET).map((k,i)=>`<button class="chip ${i?'':'on'}" data-t="${k}">${k}</button>`).join('')}</div>
-    <div class="row"><label class="f grow"><span>Minutes</span><input type="number" id="cm" inputmode="numeric" value="30"></label>
+    <div class="row"><label class="f grow"><span>Minutes</span><input type="number" id="cm" inputmode="decimal" step="any" value="30"></label>
     <label class="f grow"><span>Distance (mi)</span><input type="number" id="cd" inputmode="decimal" step="0.01" placeholder="optional"></label></div>
+    <div id="cpace">${paceRowHTML('cpm','cps',`<label class="f" style="width:42%"><span>Elev gain (ft)</span><input type="number" id="cg" inputmode="numeric" min="0" placeholder="optional"></label>`)}
+      <div class="sub small" style="margin:-6px 4px 12px">Fill in any two of time, distance and pace. Coach works out the third.</div></div>
     <div class="sub small" style="margin:0 0 6px 4px">Effort</div>
     <div class="seg" id="ci" style="background:var(--card);margin-bottom:12px">${Object.entries(INTENSITY).map(([k,v])=>`<button data-i="${k}" class="${k==='moderate'?'on':''}" style="font-size:15px">${v[1]}</button>`).join('')}</div>
     <div class="row"><label class="f grow"><span>Avg heart rate (optional)</span><input type="number" id="chr" inputmode="numeric" placeholder="bpm"></label>
@@ -2128,15 +2151,17 @@ function cardioSheet(){
     <label class="f"><span>Override with your watch's number (optional)</span><input type="number" id="cc" inputmode="numeric" placeholder="calories"></label>
     <button class="block btn-blue" id="csave">Save</button>`, m=>{
     const q=x=>m.querySelector(x); let t='Run', inten='moderate', est={cal:0};
-    const upd=()=>{ est=cardioCalories(t, +q('#cm').value||0, +q('#cd').value||0, inten, +q('#chr').value||0);
+    const showPace=()=>{ q('#cpace').style.display=['Run','Walk','Hike','Bike'].includes(t)?'':'none'; };
+    const upd=()=>{ est=cardioCalories(t, +q('#cm').value||0, +q('#cd').value||0, inten, +q('#chr').value||0, +q('#cg').value||0);
       q('#cest').textContent=est.cal?est.cal.toLocaleString():'—'; q('#chow').textContent=est.how; };
-    m.querySelectorAll('#ct [data-t]').forEach(b=>b.onclick=()=>{ t=b.dataset.t; m.querySelectorAll('#ct .chip').forEach(c=>c.classList.toggle('on',c===b)); upd(); });
+    m.querySelectorAll('#ct [data-t]').forEach(b=>b.onclick=()=>{ t=b.dataset.t; m.querySelectorAll('#ct .chip').forEach(c=>c.classList.toggle('on',c===b)); showPace(); upd(); });
     m.querySelectorAll('#ci [data-i]').forEach(b=>b.onclick=()=>{ inten=b.dataset.i; m.querySelectorAll('#ci button').forEach(c=>c.classList.toggle('on',c===b)); upd(); });
-    ['#cm','#cd','#chr'].forEach(x=>q(x).oninput=upd);
+    ['#chr','#cg'].forEach(x=>q(x).oninput=upd);
+    paceLink(q,{dist:'#cd', pm:'#cpm', ps:'#cps', timeEls:[q('#cm')], getSec:()=>(+q('#cm').value||0)*60, setSec:x=>q('#cm').value=Math.round(x/6)/10, onUpd:upd}); showPace();
     if(q('#cfix')) q('#cfix').onclick=()=>{ m.remove(); go('settings'); };
     q('#cgps').onclick=()=>{ m.remove(); gpsTypeSheet(); };
     q('#csave').onclick=()=>{ const min=+q('#cm').value||0; if(!min) return; const own=+q('#cc').value||0;
-      S.cardio.push({id:uid(), date:q('#cdt').value||dkey(), type:t, min, dist:+q('#cd').value||null, hr:+q('#chr').value||null, intensity:inten, cal:own||est.cal, est:!own});
+      S.cardio.push({id:uid(), date:q('#cdt').value||dkey(), type:t, min, dist:+q('#cd').value||null, hr:+q('#chr').value||null, gain:+q('#cg').value?Math.round(+q('#cg').value):undefined, intensity:inten, cal:own||est.cal, est:!own});
       save(); m.remove(); toast(`${t} logged · ${(own||est.cal).toLocaleString()} cal`); render(); };
     upd();
   });
@@ -3067,7 +3092,7 @@ function onTrackPos(pos){
   paintTracker();
 }
 function climbFt(pts){ let g=0, base=null; for(const p of pts){ if(p[3]==null) continue; if(base==null||p[3]<base) base=p[3]; else if(p[3]-base>=2){ g+=p[3]-base; base=p[3]; } } return Math.round(g*3.281); }
-function liveCal(T=S.track){ const mi=T.dist/MI, min=trackMoving(T)/60; return min>0.2?cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0).cal:0; }
+function liveCal(T=S.track){ const mi=T.dist/MI, min=trackMoving(T)/60; return min>0.2?cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0,T.gain||0).cal:0; }
 function routeSVG(pts,{w=320,h=180,stroke=4,dots=true}={}){
   if(!pts||pts.length<2) return `<div class="empty" style="padding:30px 0">${pts&&pts.length?'Waiting for movement…':'Waiting for GPS…'}</div>`;
   const la=pts.map(p=>p[0]), lo=pts.map(p=>p[1]), k=Math.cos(la[0]*Math.PI/180);
@@ -3121,7 +3146,7 @@ function finishTrack(){
   const T=S.track; const mov=trackMoving(T), mi=T.dist/MI;
   if(mi<0.03 && !confirm('Barely any distance was recorded. Save anyway?')) return;
   detachTrack();
-  const min=Math.max(0.1,Math.round(mov/6)/10), est=cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0);
+  const min=Math.max(0.1,Math.round(mov/6)/10), est=cardioCalories(T.type,min,mi>0.05?mi:0,'moderate',0,climbFt(T.points));
   const c={id:uid(), date:dkey(T.start), type:T.type, min, dist:+mi.toFixed(2), cal:est.cal, est:true, gps:true, startAt:T.start,
     splits:T.splits, plan:T.planId||undefined, gain:climbFt(T.points), route:downsample(T.points)};
   S.cardio.push(c); S.track=null; save(); selDay=c.date; openActivity(c.id,{tab:'runs',sub:null});
@@ -3994,7 +4019,7 @@ function elevChart(pts){
 }
 function renderActivity(v,id){
   const c=S.cardio.find(x=>x.id===id); if(!c){ go('runs'); return; }
-  const s=actStats(c), est=cardioCalories(c.type,c.min,s.mi,c.intensity||'moderate',c.hr||0), badges=runRecords().ach[id]||[];
+  const s=actStats(c), est=cardioCalories(c.type,c.min,s.mi,c.intensity||'moderate',c.hr||0,c.gain||0), badges=runRecords().ach[id]||[];
   const sp=c.splits||[], best=sp.length?Math.min(...sp):null, smax=sp.length?Math.max(...sp):1, ph=c.photos||[], hasMap=c.route&&c.route.length>1;
   v.innerHTML=`<div class="top" style="align-items:center"><div class="row" style="gap:12px"><button class="round" id="aBack" aria-label="Back" style="flex-shrink:0">${ICON.back}</button>
       <div style="min-width:0"><div class="eyebrow">${actIcon(c)} ${esc(actWhen(c))}${c.gps?' · GPS':''}</div><h1 style="font-size:25px">${esc(actTitle(c))}</h1></div></div>
@@ -4067,7 +4092,11 @@ function actEditSheet(id){
     <div class="sub small" style="margin:0 0 5px 4px">Moving time</div>
     <div class="row" style="margin-bottom:12px;gap:6px"><input type="number" id="aeH" inputmode="numeric" min="0" value="${Math.floor(sec/3600)}"><span class="sub">h</span>
       <input type="number" id="aeM" inputmode="numeric" min="0" max="59" value="${Math.floor(sec%3600/60)}"><span class="sub">m</span>
-      <input type="number" id="aeS" inputmode="numeric" min="0" max="59" value="${sec%60}"><span class="sub">s</span></div>`}
+      <input type="number" id="aeS" inputmode="numeric" min="0" max="59" value="${sec%60}"><span class="sub">s</span></div>
+    ${paceRowHTML('aePM','aePS')}<div class="sub small" style="margin:-6px 4px 12px">Fill in any two of distance, time and pace. Coach works out the third.</div>`}
+    <div class="card" style="background:var(--card);text-align:center;padding:14px;margin-bottom:12px"><div class="sub small">Estimated calories burned</div>
+      <div style="font-size:34px;font-weight:700;color:var(--green)" id="aeEst">—</div><div class="sub small" id="aeHow"></div></div>
+    <label class="f"><span>Total calories from your watch / Apple Health (optional)</span><input type="number" id="aeCal" inputmode="numeric" min="0" value="${c&&c.est===false&&c.cal?c.cal:''}" placeholder="uses the estimate"></label>
     ${isNew?`<label class="block tap" style="display:block;text-align:center;background:var(--card2);border-radius:14px;margin-bottom:6px;position:relative">📷 Add photos
       <input type="file" id="aeFiles" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label><div class="sub small" id="aeFn" style="text-align:center;margin-bottom:10px"></div>`:''}
     <button class="block btn-green" id="aeSave">${isNew?'Save activity':'Save changes'}</button>`, m=>{
@@ -4076,6 +4105,15 @@ function actEditSheet(id){
     const ph=()=>{ q('#aeTitle').placeholder=defaultTitle(type,when()); };
     m.querySelectorAll('#aeT [data-t]').forEach(b=>b.onclick=()=>{ type=b.dataset.t; m.querySelectorAll('#aeT .chip').forEach(x=>x.classList.toggle('on',x===b)); ph(); });
     if(!gps) q('#aeTime').oninput=ph;
+    const getSec=()=>gps?(+c.min||0)*60:(+q('#aeH').value||0)*3600+(+q('#aeM').value||0)*60+(+q('#aeS').value||0);
+    const est=()=>{ const tg=c&&c.intensity||'moderate', hr=c&&c.hr||0;
+      if(gps) return cardioCalories(type,+c.min||0,+c.dist||0,tg,hr,c.gain||0);
+      return cardioCalories(type,getSec()/60,+q('#aeDist').value||0,tg,hr,+q('#aeGain').value||0); };
+    const upd=()=>{ const e=est(); q('#aeEst').textContent=e.cal?e.cal.toLocaleString():'—'; q('#aeHow').textContent=e.how||''; };
+    if(!gps){ q('#aeGain').addEventListener('input',upd);
+      paceLink(q,{dist:'#aeDist', pm:'#aePM', ps:'#aePS', hasDist:!!(c&&c.dist), timeEls:['#aeH','#aeM','#aeS'].map(q), getSec,
+        setSec:x=>{ x=Math.round(x); q('#aeH').value=Math.floor(x/3600); q('#aeM').value=Math.floor(x%3600/60); q('#aeS').value=x%60; }, onUpd:upd}); }
+    m.querySelectorAll('#aeT [data-t]').forEach(b=>b.addEventListener('click',upd)); upd();
     if(isNew) q('#aeFiles').onchange=e=>{ files=[...e.target.files]; q('#aeFn').textContent=files.length?`${files.length} photo${files.length===1?'':'s'} selected`:''; };
     q('#aeSave').onclick=async()=>{
       const title=q('#aeTitle').value.trim(), notes=q('#aeNotes').value.trim();
@@ -4084,7 +4122,8 @@ function actEditSheet(id){
         if(!min){ toast('Add how long it took'); return; }
         const at=when(); Object.assign(tgt,{startAt:at, date:dkey(at), min:Math.round(min*100)/100, dist:+q('#aeDist').value||null, gain:q('#aeGain').value===''?undefined:Math.round(+q('#aeGain').value)}); }
       tgt.type=type; if(title) tgt.title=title; else delete tgt.title; if(notes) tgt.notes=notes; else delete tgt.notes;
-      if(tgt.est!==false) tgt.cal=cardioCalories(type,tgt.min,tgt.dist||0,tgt.intensity||'moderate',tgt.hr||0).cal;
+      const own=Math.round(+q('#aeCal').value||0);
+      if(own){ tgt.cal=own; tgt.est=false; } else { tgt.est=true; tgt.cal=cardioCalories(type,tgt.min,tgt.dist||0,tgt.intensity||'moderate',tgt.hr||0,tgt.gain||0).cal; }
       if(isNew) S.cardio.push(tgt);
       save(); m.remove();
       if(isNew&&files.length){ toast('Adding photos…'); try{ await addPhotos(tgt,files); }catch(e){ toast('Couldn\'t save the photos'); } }
